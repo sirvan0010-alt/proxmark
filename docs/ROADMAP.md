@@ -188,3 +188,20 @@ PR #3650 adds main PM5 ARM/FPGA firmware flashing over a BWM wireless stream thr
 - [ ] Physical mDNS/BLE/Wi-Fi validation.
 
 See the final integration section in `docs/MASTER_PLAN_2026-10-02.md`.
+
+
+## M8 — Advanced PM5 client: RFID/NFC analysis track
+
+Requirements specification: [RFID Credential Analysis and Controlled Validation](RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md), tracked by [issue #16](https://github.com/sirvan0010-alt/proxmark/issues/16).
+
+- [ ] protocol inventory with exact PM5 applicability/evidence
+- [ ] evidence-labelled unknown-card identification model
+- [ ] passive reader field/protocol observation model
+- [ ] explicit distinction between observed protocol and unknown authorization policy
+- [ ] offline simulator and recorded-trace fixtures
+- [ ] read-only Card Inspector
+- [ ] passive Reader Observer
+- [ ] privacy-aware diagnostic report/export
+- [ ] separately reviewed, bounded authorized-lab validation with finite operator-supplied test credentials
+
+No unattended brute-force, UID-sweep or credential-guessing loop against live access-control readers. These are requirements only, not implemented capabilities.
