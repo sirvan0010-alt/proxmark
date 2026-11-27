@@ -173,3 +173,110 @@ No implementation status is implied by this document. Every step must be marked 
 ## 12. Relationship to issue #16
 
 Issue #16 remains the feature-tracking discussion. This document is the durable repository specification. Keep the issue, this document, the master plan and roadmap synchronized as implementation progresses.
+
+
+---
+
+## Appendix A — Practical assessment: automated guessing of access credentials
+
+This appendix preserves the practical explanation requested for the project. It is an engineering assessment, not an instruction to run guessing attempts against third-party or live access-control systems.
+
+**Automated guessing of RFID/NFC access credentials is technically possible in some narrow legacy scenarios, but its practical success varies drastically by technology.** Some older systems may be weak. Against correctly configured modern credentials, random guessing is generally futile even if Proxmark successfully captures communication and identifies the card family.
+
+### A.1 Three different problems
+
+Keep these separate in implementation, UI and reporting:
+
+1. **Identifier guessing** — for example, guessing a card UID.
+2. **Cryptographic key recovery or guessing** — obtaining the key needed to authenticate.
+3. **Credential acceptance testing** — determining whether a particular credential is authorized by a specific reader/access-control system.
+
+These are different problems. Success in one does not imply success in another.
+
+### A.2 Practical feasibility by technology
+
+| Technology / configuration | Practical feasibility |
+|---|---|
+| Older LF card/system where the reader checks only an ID | Potentially highly vulnerable if the ID is observable or predictable and no additional authentication exists. |
+| MIFARE Classic using Crypto1 | Historically weak cryptographic design; known cryptanalytic attacks exist. Practical feasibility depends on card variant, configuration and available observations. |
+| MIFARE Classic using default or shared keys | Often a serious weakness; actual sector configuration must be established rather than assumed. |
+| MIFARE Classic with unknown diversified keys | Cannot be judged from the card-family name alone; additional authorized analysis is needed. |
+| MIFARE DESFire EV2/EV3 using AES correctly | Random exhaustive key guessing is practically infeasible. Configuration and key-management weaknesses are separate issues. |
+| Modern system with backend authorization | UID imitation alone generally does not establish access; application data, cryptographic authentication and backend policy may all be involved. |
+
+MIFARE Classic illustrates why “guessing” can be a misleading description. Crypto1 uses 48-bit keys, but its effective security is substantially weaker than the nominal key length suggests. Historical attacks exploit weaknesses in the cipher/protocol and available observations rather than simply enumerating every possible key.
+
+### A.3 What does trying 10,000 random UIDs mean?
+
+For a 4-byte UID, the nominal identifier space is:
+
+$$
+2^{32} = 4,294,967,296
+$$
+
+If there is exactly one target UID, and guesses are independent and uniformly random, 10,000 guesses give an approximate hit probability of:
+
+$$
+\frac{10,000}{2^{32}} \approx 0.0002328\%
+$$
+
+This is the probability of hitting that one specific UID under those assumptions. It is not the probability that a reader grants access. A reader may require application data, cryptographic authentication, backend registration or additional authorization checks. A 7-byte UID has a much larger nominal space.
+
+**Engineering conclusion:** generating 10,000 random UIDs is not a realistic universal way to discover a valid credential. Predictable or sequential identifier allocation changes the mathematical assumptions, but does not remove other authorization checks. This calculation is explanatory only and must not become a live-reader UID-sweep feature.
+
+### A.4 Cryptographic key-space example
+
+MIFARE Classic Crypto1 uses 48-bit keys. The nominal key space is:
+
+$$
+2^{48} = 281,474,976,710,656
+$$
+
+Naively testing the entire key space is impractical. Practical historical attacks rely on weaknesses in Crypto1, nonce/protocol behaviour, known keys or cryptanalytic methods—not simply brute-forcing all combinations.
+
+For modern AES-based credentials correctly implemented, exhaustive random key guessing is not a realistic approach.
+
+### A.5 Candidate credentials tested against a reader
+
+A reader can recognize a card at the RF/protocol level and still reject it. Possible reasons include:
+
+- the UID is not registered in the access-control database;
+- required application data is absent or incorrect;
+- cryptographic authentication fails;
+- the credential lacks the required permissions;
+- the system requires additional checks or backend approval.
+
+Therefore, successful RF communication or card emulation is not equivalent to successful authorization.
+
+### A.6 What is realistic for Proxmark5 Control Center?
+
+The strongest practical feature is automated **identification, evidence collection and analysis**, not indiscriminate candidate generation.
+
+A useful workflow is:
+
+1. Detect whether the observed technology is LF or HF, using operations verified for the connected PM5 firmware.
+2. Identify the likely protocol and card family, retaining uncertainty where evidence is incomplete.
+3. Record available parameters such as ATQA, SAK and UID where applicable and permitted.
+4. Assess known technology-level weaknesses, without claiming that a weakness proves exploitability of the specific deployment.
+5. For MIFARE Classic, report Crypto1-related risk and the evidence supporting that assessment.
+6. Generate a report with evidence state, confidence, provenance and limitations.
+7. In an owned/authorized laboratory setup, validate a finite operator-supplied test fixture with explicit start, visible bounds, rate limit and immediate stop.
+
+### A.7 What must not be inferred from reader-only sniffing
+
+An automated system cannot reliably determine solely by placing Proxmark near a reader:
+
+- which UIDs are registered as authorized;
+- which secret keys the reader or backend uses;
+- what permissions a credential has;
+- whether the backend will authorize a hypothetical credential.
+
+Passive sniffing can reveal a field and, where supported, protocol activity and portions of communication. It does not automatically reveal the complete access policy.
+
+### A.8 Overall engineering assessment
+
+Automating card identification and reader/protocol analysis is realistic and valuable for Proxmark5 Control Center. Automated cryptographic analysis can also be useful for particular historically weak technologies, provided each conclusion is evidence-based and technology-specific.
+
+A universal “generate cards until one opens any reader” capability is not realistic. Against modern systems it would generally generate invalid candidates and unnecessary attempts. The project should prioritize read-only analysis, offline simulation and controlled laboratory validation with finite test credentials on owned or explicitly authorized equipment.
+
+This appendix supplements the requirements and acceptance criteria above. It does not mark any feature as implemented and does not authorize unattended brute-force, UID-sweep or credential-guessing loops against live access-control readers.
