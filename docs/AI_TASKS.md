@@ -150,3 +150,10 @@ The active desktop entry point is `MainForm2` (not the older `MainForm`). Its BW
 ## Firmware update safety rule
 
 The BWM OTA button in active `MainForm2` is intentionally disabled. Do not re-enable it until the workflow verifies package provenance/hash, exact ESP32-C2/BWM firmware compatibility, a recovery path and post-update version confirmation. PR #3650's main PM5 ARM/FPGA wireless flash is a separate BWM-aware bootrom path and needs its own OLD-frame bootloader transport and capability gate.
+
+
+## RFID/NFC analysis feature handoff
+
+Before implementing card/reader analysis, read [docs/RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md](RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md) and issue [#16](https://github.com/sirvan0010-alt/proxmark/issues/16).
+
+Keep identifier analysis, cryptographic/security analysis and access authorization separate. Reader-only RF observation cannot reveal the complete accepted-credential database, secret keys or backend policy. Build offline fixtures and evidence-labelled read-only analysis first. Any lab validation must use a finite operator-supplied test set on owned/authorized equipment with explicit start, visible limits, rate limiting and immediate stop. Do not implement unattended live-reader brute-force, UID-sweep or credential-guessing loops. Treat the feature as planned requirements until code, tests and PM5-specific evidence exist.
