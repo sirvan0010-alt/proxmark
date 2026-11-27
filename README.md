@@ -290,3 +290,8 @@ The desktop executable shell is now in the repository and CI is configured to pr
 The BWM ESP32 firmware has optional mDNS/DNS-SD support whose lifecycle follows Wi-Fi state; discovery can disappear during Wi-Fi stop and return after restart. Whether it is enabled in a particular installed image remains to be detected. The upstream default TCP port is now 18888 (previously 7777); explicit host/port overrides remain supported.
 
 The Core also supports optional DNS-SD discovery of BWM-enabled PM5 devices via `_proxmark5._tcp.local`; manual IP/port remains available when mDNS is disabled or filtered by the network.
+
+
+### RFID/NFC analysis specification
+
+- [RFID Credential Analysis and Controlled Validation](docs/RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md) — durable requirements for unknown-card identification, passive reader observation, realistic feasibility limits, evidence/reporting and bounded authorized lab validation. Related tracker: [issue #16](https://github.com/sirvan0010-alt/proxmark/issues/16). This is a specification, not an implemented feature.
