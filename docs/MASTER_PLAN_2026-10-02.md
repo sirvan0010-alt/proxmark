@@ -359,3 +359,19 @@ The structured status decoder is now exposed through the existing `Pm3ReadOnlyIn
 They use the existing transport/correlation path and reject non-success responses or malformed payloads through the source-backed decoder. They are intentionally not folded into the unconditional `InspectAsync()` sequence yet: capability gating and older-firmware behaviour must be handled first so an unsupported command cannot turn an otherwise healthy inspection into a false failure.
 
 Next: add simulator/transport fixtures and conditional Inspector orchestration based on `compiled_with_bwm` / `compiled_with_cep`.
+
+
+## P8 — RFID/NFC analysis and controlled validation (requirements added)
+
+The durable specification is [docs/RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md](RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md), tracked by issue [#16](https://github.com/sirvan0010-alt/proxmark/issues/16).
+
+Scope:
+1. Unknown Card Inspector for evidence-backed LF/HF identification.
+2. Reader Field / Protocol Observer with strict separation of field detection, observed protocol, inferred technology and unknown authorization policy.
+3. Technology-specific security assessment that distinguishes identifier exposure, cryptographic weakness, key recovery and actual access authorization.
+4. Offline simulator and recorded-trace fixtures.
+5. Controlled lab validation only with operator-supplied finite test credentials on owned/authorized readers, explicit start, visible bounds, rate limiting, cancellation and stop.
+
+The specification explicitly rejects unattended brute-force, UID-sweep or credential-guessing loops against live access-control readers. This is a requirements item only; do not mark it implemented until protocol inventory, code, tests, reports and PM5-specific evidence satisfy the acceptance criteria.
+
+Implementation order: protocol inventory → evidence-labelled data model → offline fixtures → read-only card inspector → passive reader observer → report/export → separately reviewed lab validation → hardware verification.
