@@ -130,7 +130,7 @@ public sealed class UidGeneratorTests
         var results = _generator.GenerateCandidates(new byte[] { 0xA5 },
             FuzzingStrategy.BitFlip | FuzzingStrategy.NibbleByteMutation, 100).ToArray();
 
-        var shared = Assert.Single(results.Where(candidate => candidate.Hex == "A4"));
+        var shared = Assert.Single(results, candidate => candidate.Hex == "A4");
         Assert.Equal("BitFlip+Nibble", shared.Source);
     }
 
@@ -164,4 +164,19 @@ public sealed class UidGeneratorTests
         Assert.Empty(_generator.GenerateCandidates(new byte[] { 0x01 }, FuzzingStrategy.None, 100));
     }
 
+
+    [Fact]
+    public void CandidateScorer_HandlesEmptyUidWithoutEntropyDivision()
+    {
+        var candidate = new UidCandidate { Uid = Array.Empty<byte>() };
+        var report = new PatternReport
+        {
+            ByteEntropy = new Dictionary<int, double> { [0] = 1.0 }
+        };
+
+        var scored = new CandidateScorer().ScoreCandidates(new[] { candidate }, report);
+
+        Assert.Single(scored);
+        Assert.Equal(0.0, candidate.Score);
+    }
 }

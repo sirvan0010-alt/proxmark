@@ -221,3 +221,10 @@ Additional regression tests now cover:
 - zero result limit and no-strategy behaviour.
 
 These are software-level guarantees only. They do not prove manufacturer attribution, ISO14443-A UID validity, BCC/CRC correctness for any specific card profile, or RF acceptance.
+
+
+## 13. Phase 6B CI and analyzer cleanup
+
+The current-head run `51186488418` completed successfully on both Ubuntu and Windows, and the integration/release gate passed. The test report recorded **169 passed, 0 failed, 0 skipped**. It also exposed one xUnit analyzer warning (xUnit2031) in the new provenance assertion. The assertion has been changed to the predicate overload, and a regression test was added for `CandidateScorer` with an empty UID and non-empty entropy report.
+
+The warning cleanup and added scorer test require a fresh CI run before the final phase status is recorded.
