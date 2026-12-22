@@ -107,7 +107,6 @@ public sealed class UidGeneratorTests
         Assert.True(comparer.Equals(malformed, new UidCandidate { Uid = null!, Protocol = "A" }));
         Assert.Equal(comparer.GetHashCode(first), comparer.GetHashCode(new UidCandidate { Uid = new byte[] { 0x01 }, Protocol = "A" }));
     }
-}
 
     [Fact]
     public void IncrementalDecremental_DropsUnderflowAndOverflow()
@@ -164,3 +163,5 @@ public sealed class UidGeneratorTests
         Assert.Empty(_generator.GenerateCandidates(new byte[] { 0x01 }, FuzzingStrategy.All, 0));
         Assert.Empty(_generator.GenerateCandidates(new byte[] { 0x01 }, FuzzingStrategy.None, 100));
     }
+
+}
