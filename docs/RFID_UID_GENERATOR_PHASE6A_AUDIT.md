@@ -191,3 +191,17 @@ The implementation is committed only after the remote test workflow can verify i
 ## 10. CI correction note
 
 The first Phase 6B CI run (`51183083035`) failed on both Ubuntu and Windows before tests could execute. The compiler identified literal backslash-n characters accidentally written into the first line of `Pm5StatusDecoderTests.cs` (CS1056 / CS1003 / CS1002). This was introduced by the previous source-writing operation; it was not a new upstream project defect. The import line is corrected to contain actual line breaks. The failed run therefore provides no test result for the generator changes; a fresh complete CI run is required.
+
+
+## 11. Existing battery decoder fixture correction
+
+The second CI run (`51185467632`) compiled the full test project on both Ubuntu and Windows. The new `UidGeneratorTests` passed (9/9), but the pre-existing battery decoder fixture failed on both platforms: it supplied 21 bytes although the decoder contract is 19 bytes. The fixture also encoded design capacity as 900 mAh while asserting 388 mAh, and included two extra bytes before the expected charger fields.
+
+Corrected the fixture to encode:
+- design capacity: `0x0184` = 388 mAh;
+- temperature: `0x016E` = 366 tenths °C;
+- charger fault: `0x00`;
+- charge status: `0x02`;
+- health: `0x63` = 99%.
+
+The decoder's 19-byte validation and field offsets were not weakened. This is a test-vector correction, not evidence of physical BWM telemetry correctness.
