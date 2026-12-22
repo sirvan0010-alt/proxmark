@@ -228,3 +228,27 @@ These are software-level guarantees only. They do not prove manufacturer attribu
 The current-head run `51186488418` completed successfully on both Ubuntu and Windows, and the integration/release gate passed. The test report recorded **169 passed, 0 failed, 0 skipped**. It also exposed one xUnit analyzer warning (xUnit2031) in the new provenance assertion. The assertion has been changed to the predicate overload, and a regression test was added for `CandidateScorer` with an empty UID and non-empty entropy report.
 
 The warning cleanup and added scorer test require a fresh CI run before the final phase status is recorded.
+
+
+## 14. Phase 6B UID-generator subphase completion
+
+**Verified HEAD:** `d87c19d7463515844ed5dd293bb9e130b3beca05`.
+
+The final current-HEAD CI run `51187024037` completed successfully:
+- Linux build/test and CLI/simulator publish: success.
+- Windows build/test and desktop publish: success.
+- Upstream Evidence Gate: success.
+- Evidence / Claim Audit: success.
+- Integration / Release Readiness Gate: success.
+- Test report: **170 passed, 0 failed, 0 skipped**.
+- The xUnit analyzer warning from the prior run was removed.
+
+The six C# UID candidate strategies are now corrected, bounded, documented, and covered by deterministic software regression tests. This closes the **C# UID-generator workstream** within Phase 6.
+
+Explicit non-claims and remaining scope:
+- The C# strategies generate raw offline byte candidates, not verified card UIDs.
+- `ChecksumBrute` is a compatibility alias for a trailing-byte sweep; it does not calculate a protocol checksum.
+- `ManufacturerPrefix` is a compatibility alias for prefix preservation; it does not identify a manufacturer. Manufacturer attribution requires a separately verified registry/profile.
+- The separate `ChecksumAnalyzer` and `ManufacturerPrefixAnalyzer` remain heuristic analysis components and are not promoted to protocol validation by this work.
+- The wider Phase 6 integration items INT-009 through INT-024 in the ProxmarkStudio master plan remain tracked separately; this document does not claim that the entire cross-repository Phase 6 is closed.
+- Physical PM5/BWM transport, card response and RF validation remain unverified without the hardware.
