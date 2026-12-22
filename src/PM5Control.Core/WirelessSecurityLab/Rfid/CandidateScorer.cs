@@ -16,24 +16,25 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
             var list = candidates.ToList();
             foreach (var cand in list)
             {
+                byte[] uid = cand.Uid;
                 double score = 0.0;
 
-                if (report.CommonPrefix is { Length: > 0 } && cand.Uid.Length >= report.CommonPrefix.Length)
+                if (report.CommonPrefix is { Length: > 0 } && uid.Length >= report.CommonPrefix.Length)
                 {
                     int match = 0;
                     for (int i = 0; i < report.CommonPrefix.Length; i++)
-                        if (cand.Uid[i] == report.CommonPrefix[i]) match++;
+                        if (uid[i] == report.CommonPrefix[i]) match++;
                     score += (double)match / report.CommonPrefix.Length * 0.4;
                 }
 
-                if (report.ByteEntropy.Count > 0)
+                if (report.ByteEntropy.Count > 0 && uid.Length > 0)
                 {
                     double avgEntropy = report.ByteEntropy.Values.Average();
                     double candEntropy = 0.0;
-                    var freq = cand.Uid.GroupBy(b => b).ToDictionary(g => g.Key, g => g.Count());
+                    var freq = uid.GroupBy(b => b).ToDictionary(g => g.Key, g => g.Count());
                     foreach (var count in freq.Values)
                     {
-                        double p = (double)count / cand.Uid.Length;
+                        double p = (double)count / uid.Length;
                         candEntropy -= p * Math.Log2(p);
                     }
 
@@ -41,7 +42,7 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
                         score += 0.3 * (1 - candEntropy / (avgEntropy + 0.01));
                 }
 
-                var detected = _checksumAnalyzer.DetectChecksumType(cand.Uid);
+                var detected = _checksumAnalyzer.DetectChecksumType(uid);
                 if (detected == report.DetectedChecksum && report.DetectedChecksum != ChecksumType.None)
                     score += 0.3;
 

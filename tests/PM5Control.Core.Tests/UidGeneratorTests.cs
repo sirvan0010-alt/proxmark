@@ -108,3 +108,59 @@ public sealed class UidGeneratorTests
         Assert.Equal(comparer.GetHashCode(first), comparer.GetHashCode(new UidCandidate { Uid = new byte[] { 0x01 }, Protocol = "A" }));
     }
 }
+
+    [Fact]
+    public void IncrementalDecremental_DropsUnderflowAndOverflow()
+    {
+        var fromZero = _generator.GenerateCandidates(new byte[] { 0x00 },
+            FuzzingStrategy.IncrementalDecremental, 100).ToArray();
+        var fromMax = _generator.GenerateCandidates(new byte[] { 0xFF },
+            FuzzingStrategy.IncrementalDecremental, 100).ToArray();
+
+        Assert.Equal(10, fromZero.Length);
+        Assert.Contains(fromZero, candidate => candidate.Hex == "01");
+        Assert.Contains(fromZero, candidate => candidate.Hex == "0A");
+        Assert.Equal(10, fromMax.Length);
+        Assert.Contains(fromMax, candidate => candidate.Hex == "FE");
+        Assert.Contains(fromMax, candidate => candidate.Hex == "F5");
+    }
+
+    [Fact]
+    public void CombinedStrategies_RetainAllGenerationProvenance()
+    {
+        var results = _generator.GenerateCandidates(new byte[] { 0xA5 },
+            FuzzingStrategy.BitFlip | FuzzingStrategy.NibbleByteMutation, 100).ToArray();
+
+        var shared = Assert.Single(results.Where(candidate => candidate.Hex == "A4"));
+        Assert.Equal("BitFlip+Nibble", shared.Source);
+    }
+
+    [Fact]
+    public void CandidateUid_IsDefensivelyCopiedOnInputAndOutput()
+    {
+        byte[] source = { 0x11, 0x22 };
+        var candidate = new UidCandidate { Uid = source, Protocol = "RAW/UNVALIDATED" };
+        source[0] = 0xFF;
+
+        byte[] exposed = candidate.Uid;
+        exposed[1] = 0xEE;
+
+        Assert.Equal("1122", candidate.Hex);
+        Assert.Equal(16, candidate.BitLength);
+    }
+
+    [Fact]
+    public void GenerateCandidates_ValidatesNullAndMaximumInputLength()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            _generator.GenerateCandidates(null!, FuzzingStrategy.BitFlip));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            _generator.GenerateCandidates(new byte[UidGenerator.MaximumUidLength + 1], FuzzingStrategy.BitFlip));
+    }
+
+    [Fact]
+    public void GenerateCandidates_ZeroLimitAndNoStrategiesReturnEmpty()
+    {
+        Assert.Empty(_generator.GenerateCandidates(new byte[] { 0x01 }, FuzzingStrategy.All, 0));
+        Assert.Empty(_generator.GenerateCandidates(new byte[] { 0x01 }, FuzzingStrategy.None, 100));
+    }

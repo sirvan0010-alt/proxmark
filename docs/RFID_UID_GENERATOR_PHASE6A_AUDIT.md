@@ -205,3 +205,19 @@ Corrected the fixture to encode:
 - health: `0x63` = 99%.
 
 The decoder's 19-byte validation and field offsets were not weakened. This is a test-vector correction, not evidence of physical BWM telemetry correctness.
+
+
+## 12. Phase 6B follow-up: candidate value integrity and edge coverage
+
+**Validated base:** `696ca014b9f6bae3a28058c84fd6c6b398f514f5`; its full CI run `51185887697` completed successfully on Linux and Windows, including the integration/release gate.
+
+Additional source review found that `UidCandidate.Uid` was still a mutable array despite the property being init-only. This could invalidate equality/hash assumptions after callers mutated the array. The candidate now defensively copies the UID on assignment and when exposing it. The equality comparer snapshots each array once per comparison/hash operation. `CandidateScorer` also reads the UID once per candidate and avoids entropy division on an empty UID.
+
+Additional regression tests now cover:
+- whole-UID arithmetic underflow and overflow boundaries;
+- merged provenance when BitFlip and NibbleMutation generate the same byte sequence;
+- defensive copies on both candidate input and output;
+- null input and maximum UID length validation;
+- zero result limit and no-strategy behaviour.
+
+These are software-level guarantees only. They do not prove manufacturer attribution, ISO14443-A UID validity, BCC/CRC correctness for any specific card profile, or RF acceptance.
