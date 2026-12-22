@@ -186,3 +186,8 @@ Every implementation change must be tied to the exact source commit, regression 
 
 ### Validation status
 The implementation is committed only after the remote test workflow can verify it. Static source review is not a substitute for compilation or execution. No physical Proxmark/RF operation is involved in these unit tests.
+
+
+## 10. CI correction note
+
+The first Phase 6B CI run (`51183083035`) failed on both Ubuntu and Windows before tests could execute. The compiler identified literal backslash-n characters accidentally written into the first line of `Pm5StatusDecoderTests.cs` (CS1056 / CS1003 / CS1002). This was introduced by the previous source-writing operation; it was not a new upstream project defect. The import line is corrected to contain actual line breaks. The failed run therefore provides no test result for the generator changes; a fresh complete CI run is required.

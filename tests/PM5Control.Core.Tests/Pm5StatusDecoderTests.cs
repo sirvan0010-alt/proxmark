@@ -1,4 +1,6 @@
-using System.Buffers.Binary;\nusing System.Text;\nusing PM5Control.Core.Protocols.Pm3;
+using System.Buffers.Binary;
+using System.Text;
+using PM5Control.Core.Protocols.Pm3;
 
 namespace PM5Control.Core.Tests;
 
