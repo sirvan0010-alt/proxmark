@@ -168,3 +168,21 @@ Implementation must proceed in this order:
 9. Benchmark only after correctness and boundedness are established.
 
 Every implementation change must be tied to the exact source commit, regression tests, CI and a new audit update. No live RF, key recovery, or device operation is implied by these offline tests. Hardware validation remains separate.
+
+
+## 9. Phase 6B implementation and verification update
+
+**Implementation branch HEAD at start:** `e55df283ccab044c51a78adb1722c3daad0708e2` (2026-12-22). This supersedes the earlier audited source HEAD in section 1 for implementation work; the source blob was unchanged at branch creation.
+
+### Changes implemented
+- Restored the test project compile prerequisites by importing `System.Buffers.Binary` and `System.Text` in `Pm5StatusDecoderTests.cs`.
+- Reworked `UidGenerator` into a bounded, eager unique-candidate pipeline. Limits are validated (0–10,000), input is limited to 64 bytes, unknown strategy bits are rejected, and generation stops when the unique-result limit is reached.
+- Removed unchanged nibble candidates and corrected the ascending-pattern upper boundary.
+- Kept the whole-UID big-endian offset semantics of IncrementalDecremental.
+- Preserved enum source compatibility while clarifying misleading names: `ChecksumBrute` aliases `SuffixByteSweep`; `ManufacturerPrefix` aliases `PrefixPreserving`. Neither is represented as checksum or manufacturer validation.
+- Made long-input prefix-preserving samples deterministic using SHA-256-derived bytes.
+- Candidate equality now includes protocol and handles null UID arrays symmetrically. Generator output is labelled `RAW/UNVALIDATED`; it is not asserted to be protocol-valid.
+- Added dedicated unit tests for the six strategies, bounds, deterministic output, input immutability, and equality behaviour.
+
+### Validation status
+The implementation is committed only after the remote test workflow can verify it. Static source review is not a substitute for compilation or execution. No physical Proxmark/RF operation is involved in these unit tests.

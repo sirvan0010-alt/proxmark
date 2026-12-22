@@ -19,6 +19,8 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
         {
             if (ReferenceEquals(x, y)) return true;
             if (x is null || y is null) return false;
+            if (!StringComparer.Ordinal.Equals(x.Protocol, y.Protocol)) return false;
+            if (x.Uid is null || y.Uid is null) return x.Uid is null && y.Uid is null;
             if (x.Uid.Length != y.Uid.Length) return false;
             for (int i = 0; i < x.Uid.Length; i++)
                 if (x.Uid[i] != y.Uid[i]) return false;
@@ -27,11 +29,12 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
 
         public int GetHashCode(UidCandidate obj)
         {
-            if (obj.Uid is null || obj.Uid.Length == 0) return 0;
-            int hash = 17;
-            foreach (var b in obj.Uid)
-                hash = hash * 31 + b;
-            return hash;
+            if (obj is null) throw new ArgumentNullException(nameof(obj));
+            var hash = new HashCode();
+            hash.Add(obj.Protocol, StringComparer.Ordinal);
+            if (obj.Uid is not null)
+                foreach (byte value in obj.Uid) hash.Add(value);
+            return hash.ToHashCode();
         }
     }
 }
