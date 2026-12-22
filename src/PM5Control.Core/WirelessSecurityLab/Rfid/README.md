@@ -45,3 +45,12 @@ foreach (var c in candidates)
 - GUI and session management
 
 These modules stay offline-only so they compile without a transport implementation.
+
+
+## Generator contract (Phase 6)
+
+- Generation is offline and produces **raw, unvalidated byte candidates**. The legacy `Protocol` property is set to `RAW/UNVALIDATED`; it is not evidence of a valid ISO14443-A UID or a successful RF transaction.
+- Candidate limits are enforced while consuming strategies. The public hard limits are 64 input bytes and 10,000 unique candidates; negative or oversized limits and unknown strategy bits are rejected.
+- `ChecksumBrute` is retained as a compatibility enum name for `SuffixByteSweep`: it enumerates the final byte and does not calculate a checksum.
+- `ManufacturerPrefix` is retained as a compatibility enum name for `PrefixPreserving`: it preserves byte zero but does not identify or validate a manufacturer. Long-input samples are deterministic for the same input.
+- Nibble mutations omit unchanged values; pattern generation includes the final valid ascending sequence. Duplicate candidates retain combined strategy provenance in `Source`.
