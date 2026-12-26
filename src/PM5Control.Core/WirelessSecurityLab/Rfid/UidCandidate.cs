@@ -4,51 +4,75 @@ using System.Collections.Generic;
 namespace PM5Control.Core.WirelessSecurityLab.Rfid
 {
     /// <summary>
-    /// Candidate value object with defensive byte-array copies at API boundaries.
+    /// Immutable candidate payload with defensive UID copies. Score is immutable
+    /// metadata; Source and Score are intentionally excluded from value equality.
     /// </summary>
     public sealed record UidCandidate
     {
         private byte[] _uid = Array.Empty<byte>();
+        private double _score;
 
         public byte[] Uid
         {
-            get => _uid is null ? null! : (byte[])_uid.Clone();
-            init => _uid = value is null ? null! : (byte[])value.Clone();
+            get => RfidCore.Copy(_uid);
+            init => _uid = RfidCore.Copy(value);
         }
 
-        public string Protocol { get; init; } = "Unknown";
-        public int BitLength => Uid.Length * 8;
-        public string Hex => Convert.ToHexString(Uid);
-        public string Source { get; init; } = "Generated";
-        public double Score { get; set; }
+        private string _protocol = "Unknown";
+        public string Protocol
+        {
+            get => _protocol;
+            init => _protocol = value ?? "Unknown";
+        }
+
+        public int BitLength => checked(_uid.Length * 8);
+        public string Hex => Convert.ToHexString(_uid);
+
+        private string _source = "Observed";
+        public string Source
+        {
+            get => _source;
+            init => _source = value ?? "Observed";
+        }
+
+        public double Score
+        {
+            get => _score;
+            init
+            {
+                if (!double.IsFinite(value) || value < 0 || value > 1)
+                    throw new ArgumentOutOfRangeException(nameof(value), "Score musí být konečné číslo v rozsahu 0–1.");
+                _score = value;
+            }
+        }
+
+        public bool Equals(UidCandidate? other)
+        {
+            return other is not null &&
+                   StringComparer.Ordinal.Equals(Protocol, other.Protocol) &&
+                   _uid.AsSpan().SequenceEqual(other._uid);
+        }
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(Protocol, StringComparer.Ordinal);
+            foreach (byte value in _uid) hash.Add(value);
+            return hash.ToHashCode();
+        }
     }
 
     public sealed class UidEqualityComparer : IEqualityComparer<UidCandidate>
     {
-        public bool Equals(UidCandidate? x, UidCandidate? y)
-        {
-            if (ReferenceEquals(x, y)) return true;
-            if (x is null || y is null) return false;
-            if (!StringComparer.Ordinal.Equals(x.Protocol, y.Protocol)) return false;
+        public static UidEqualityComparer Instance { get; } = new();
 
-            byte[]? xUid = x.Uid;
-            byte[]? yUid = y.Uid;
-            if (xUid is null || yUid is null) return xUid is null && yUid is null;
-            if (xUid.Length != yUid.Length) return false;
-            for (int i = 0; i < xUid.Length; i++)
-                if (xUid[i] != yUid[i]) return false;
-            return true;
-        }
+        public bool Equals(UidCandidate? x, UidCandidate? y) =>
+            ReferenceEquals(x, y) || (x is not null && x.Equals(y));
 
         public int GetHashCode(UidCandidate obj)
         {
-            if (obj is null) throw new ArgumentNullException(nameof(obj));
-            var hash = new HashCode();
-            hash.Add(obj.Protocol, StringComparer.Ordinal);
-            byte[]? uid = obj.Uid;
-            if (uid is not null)
-                foreach (byte value in uid) hash.Add(value);
-            return hash.ToHashCode();
+            ArgumentNullException.ThrowIfNull(obj);
+            return obj.GetHashCode();
         }
     }
 }

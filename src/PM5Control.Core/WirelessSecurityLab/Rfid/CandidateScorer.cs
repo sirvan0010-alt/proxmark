@@ -4,52 +4,61 @@ using System.Linq;
 
 namespace PM5Control.Core.WirelessSecurityLab.Rfid
 {
+    /// <summary>
+    /// Scores supplied candidates without modifying them. Entropy is intentionally
+    /// not used as a candidate feature until the report contains per-value histograms.
+    /// </summary>
     public sealed class CandidateScorer
     {
-        private readonly ChecksumAnalyzer _checksumAnalyzer = new();
+        private readonly ChecksumAnalyzer _checksumAnalyzer;
+
+        public CandidateScorer() : this(new ChecksumAnalyzer()) { }
+
+        public CandidateScorer(ChecksumAnalyzer checksumAnalyzer)
+        {
+            _checksumAnalyzer = checksumAnalyzer ?? throw new ArgumentNullException(nameof(checksumAnalyzer));
+        }
 
         public List<UidCandidate> ScoreCandidates(IEnumerable<UidCandidate> candidates, PatternReport report)
         {
-            if (candidates is null) throw new ArgumentNullException(nameof(candidates));
-            if (report is null) throw new ArgumentNullException(nameof(report));
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(report);
 
-            var list = candidates.ToList();
-            foreach (var cand in list)
+            byte[] prefix = report.CommonPrefix ?? Array.Empty<byte>();
+            var scored = new List<UidCandidate>();
+
+            foreach (UidCandidate? candidate in candidates)
             {
-                byte[] uid = cand.Uid;
-                double score = 0.0;
+                if (candidate is null) continue;
+                byte[] uid = candidate.Uid;
+                double score = 0;
 
-                if (report.CommonPrefix is { Length: > 0 } && uid.Length >= report.CommonPrefix.Length)
+                if (prefix.Length > 0 && uid.Length >= prefix.Length)
                 {
-                    int match = 0;
-                    for (int i = 0; i < report.CommonPrefix.Length; i++)
-                        if (uid[i] == report.CommonPrefix[i]) match++;
-                    score += (double)match / report.CommonPrefix.Length * 0.4;
+                    int matches = 0;
+                    for (int i = 0; i < prefix.Length; i++)
+                        if (uid[i] == prefix[i]) matches++;
+                    score += 0.4 * ((double)matches / prefix.Length);
                 }
 
-                if (report.ByteEntropy.Count > 0 && uid.Length > 0)
+                if (report.DetectedChecksum != ChecksumType.None && uid.Length >= 2)
                 {
-                    double avgEntropy = report.ByteEntropy.Values.Average();
-                    double candEntropy = 0.0;
-                    var freq = uid.GroupBy(b => b).ToDictionary(g => g.Key, g => g.Count());
-                    foreach (var count in freq.Values)
-                    {
-                        double p = (double)count / uid.Length;
-                        candEntropy -= p * Math.Log2(p);
-                    }
-
-                    if (candEntropy < avgEntropy)
-                        score += 0.3 * (1 - candEntropy / (avgEntropy + 0.01));
+                    ChecksumDetection detection = _checksumAnalyzer.Detect(uid);
+                    bool match = report.ChecksumAmbiguous
+                        ? detection.Any
+                        : report.DetectedChecksum switch
+                        {
+                            ChecksumType.Xor => detection.XorMatches,
+                            ChecksumType.Lrc => detection.LrcMatches,
+                            _ => false
+                        };
+                    if (match) score += 0.3;
                 }
 
-                var detected = _checksumAnalyzer.DetectChecksumType(uid);
-                if (detected == report.DetectedChecksum && report.DetectedChecksum != ChecksumType.None)
-                    score += 0.3;
-
-                cand.Score = Math.Round(Math.Clamp(score, 0, 1), 3);
+                scored.Add(candidate with { Score = Math.Round(Math.Clamp(score, 0, 0.7), 3) });
             }
 
-            return list.OrderByDescending(c => c.Score).ToList();
+            return scored.OrderByDescending(candidate => candidate.Score).ToList();
         }
     }
 }

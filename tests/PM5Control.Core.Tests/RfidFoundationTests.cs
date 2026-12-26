@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using PM5Control.Core.WirelessSecurityLab.Rfid;
+
+namespace PM5Control.Core.Tests;
+
+public sealed class RfidFoundationTests
+{
+    [Fact]
+    public void ChipIdentity_CopiesByteArraysOnInputAndOutput()
+    {
+        byte[] uid = { 0x11, 0x22, 0x33, 0x44 };
+        byte[] atqa = { 0x04, 0x00 };
+        var identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, uid, atqa, 0x08);
+
+        uid[0] = 0xFF;
+        atqa[0] = 0xFF;
+        byte[] returned = identity.Uid;
+        returned[1] = 0xFF;
+
+        Assert.Equal(new byte[] { 0x11, 0x22, 0x33, 0x44 }, identity.Uid);
+        Assert.Equal(new byte[] { 0x04, 0x00 }, identity.Atqa);
+    }
+
+    [Fact]
+    public void ChipIdentity_EqualityUsesValues()
+    {
+        var a = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A,
+            new byte[] { 1, 2, 3, 4 }, new byte[] { 4, 0 }, 8);
+        var b = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A,
+            new byte[] { 1, 2, 3, 4 }, new byte[] { 4, 0 }, 8);
+
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+    }
+
+    [Fact]
+    public void ChipData_CopiesAllArrays()
+    {
+        byte[] block0 = new byte[16];
+        byte[] memory = new byte[32];
+        var data = new ChipData(block0, memory);
+        block0[0] = 1;
+        memory[0] = 1;
+        byte[] result = data.Memory;
+        result[0] = 2;
+
+        Assert.Equal(0, data.Block0[0]);
+        Assert.Equal(0, data.Memory[0]);
+    }
+
+    [Fact]
+    public void ClassicValidation_UsesModelSpecificBlockAndMemoryRules()
+    {
+        var identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A,
+            new byte[] { 0x11, 0x22, 0x33, 0x44 }, new byte[] { 0x04, 0x00 }, 0x08);
+        var bad = ChipIdentityFactory.ValidateData(identity, new ChipData(block0: new byte[15], memory: new byte[17]));
+        Assert.Contains(bad, issue => issue.Code == "Block0Length");
+        Assert.Contains(bad, issue => issue.Code == "MemoryAlignment");
+    }
+
+    [Fact]
+    public void UltralightRejectsClassicBlock0AndMisalignedMemory()
+    {
+        var identity = new ChipIdentity(ChipModel.MifareUltralight, RfidProtocol.Iso14443A,
+            new byte[] { 4, 1, 2, 3, 4, 5, 6 }, new byte[] { 0x44, 0x00 }, 0);
+        var issues = ChipIdentityFactory.ValidateData(identity, new ChipData(block0: new byte[16], memory: new byte[5]));
+
+        Assert.Contains(issues, issue => issue.Code == "Block0NotApplicable");
+        Assert.Contains(issues, issue => issue.Code == "MemoryAlignment");
+    }
+
+    [Fact]
+    public void IdentityProtocolMismatchIsAnError()
+    {
+        var identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Em4100,
+            new byte[] { 1, 2, 3, 4 });
+        Assert.Contains(ChipIdentityFactory.Validate(identity), issue => issue.Code == "ProtocolMismatch");
+    }
+
+    [Fact]
+    public void SnapshotValidationReportsMissingIdentityAndProvenance()
+    {
+        var issues = ChipIdentityFactory.Validate(new CardSnapshot(), DateTimeOffset.UtcNow);
+        Assert.Contains(issues, issue => issue.Code == "IdentityMissing");
+        Assert.Contains(issues, issue => issue.Code == "ProvenanceMissing");
+    }
+
+    [Fact]
+    public void SnapshotValidationUsesSuppliedClockAndCaseInsensitiveSource()
+    {
+        DateTimeOffset now = new(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var snapshot = new CardSnapshot
+        {
+            Identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A,
+                new byte[] { 1, 2, 3, 4 }),
+            Provenance = new CaptureProvenance
+            {
+                Source = "readcard",
+                Reader = "",
+                CapturedAt = now.AddMinutes(6)
+            }
+        };
+        var issues = ChipIdentityFactory.Validate(snapshot, now);
+
+        Assert.Contains(issues, issue => issue.Code == "CapturedAtFuture");
+        Assert.Contains(issues, issue => issue.Code == "ReaderMissing");
+    }
+
+    [Fact]
+    public void ModelProfileCatalogIsReadOnlyAndInternallyValid()
+    {
+        Assert.NotEmpty(RfidModelProfileCatalog.All);
+        Assert.Empty(RfidModelProfileCatalog.ValidateCatalog());
+
+        var profile = RfidModelProfileCatalog.All.First();
+        int[] lengths = profile.UidLengths;
+        lengths[0] = 999;
+        Assert.NotEqual(999, profile.UidLengths[0]);
+    }
+
+    [Fact]
+    public void PatternReportCopiesPrefixAndEntropyMap()
+    {
+        byte[] prefix = { 1, 2 };
+        var entropy = new Dictionary<int, double> { [0] = 0.5 };
+        var report = new PatternReport { CommonPrefix = prefix, ByteEntropy = entropy };
+
+        prefix[0] = 9;
+        entropy[0] = 9;
+        byte[] returned = report.CommonPrefix!;
+        returned[1] = 9;
+
+        Assert.Equal(new byte[] { 1, 2 }, report.CommonPrefix);
+        Assert.Equal(0.5, report.ByteEntropy[0]);
+        Assert.IsNotType<Dictionary<int, double>>(report.ByteEntropy);
+    }
+
+    [Fact]
+    public void PatternAnalyzerDoesNotInferSequenceFromTwoSamplesOrSortInput()
+    {
+        var analyzer = new UidPatternAnalyzer();
+        var two = analyzer.Analyze(new[]
+        {
+            new byte[] { 0, 0, 0, 1 },
+            new byte[] { 0, 0, 0, 2 }
+        });
+        Assert.False(two.SequentialCorrelationDetected);
+
+        var shuffled = analyzer.Analyze(new[]
+        {
+            new byte[] { 0, 0, 0, 2 },
+            new byte[] { 0, 0, 0, 1 },
+            new byte[] { 0, 0, 0, 3 }
+        });
+        Assert.False(shuffled.SequentialCorrelationDetected);
+    }
+
+    [Fact]
+    public void PatternAnalyzerUsesFullWidthBigIntegerAndPreservesOrder()
+    {
+        var report = new UidPatternAnalyzer().Analyze(new[]
+        {
+            new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 0 },
+            new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 1 },
+            new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 2 }
+        });
+        Assert.True(report.SequentialCorrelationDetected);
+    }
+
+    [Fact]
+    public void ChecksumAnalyzerReportsBothGenericRelations()
+    {
+        var analyzer = new ChecksumAnalyzer();
+        var result = analyzer.Detect(new byte[] { 0x80, 0x80, 0x00, 0x00 });
+
+        Assert.True(result.XorMatches);
+        Assert.True(result.LrcMatches);
+        Assert.True(result.Ambiguous);
+    }
+
+    [Fact]
+    public void CandidateScorerDoesNotMutateInput()
+    {
+        var candidate = new UidCandidate { Uid = new byte[] { 1, 2, 3, 4 }, Protocol = "RAW/UNVALIDATED" };
+        var report = new PatternReport { CommonPrefix = new byte[] { 1, 2, 3, 4 } };
+        var scored = new CandidateScorer().ScoreCandidates(new[] { candidate }, report);
+
+        Assert.Equal(0, candidate.Score);
+        Assert.NotSame(candidate, scored[0]);
+        Assert.True(scored[0].Score > 0);
+    }
+
+    [Fact]
+    public void EvidenceLogReturnsPointInTimeSnapshot()
+    {
+        var log = new EvidenceLog();
+        log.LogGeneration(new UidCandidate { Uid = new byte[] { 1, 2, 3, 4 } }, FuzzingStrategy.BitFlip);
+        var first = log.GetEvidence();
+        log.Clear();
+
+        Assert.Single(first);
+        Assert.Empty(log.GetEvidence());
+    }
+
+    [Fact]
+    public void InvalidPatternReportEntropyAndCandidateScoreAreRejected()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new PatternReport { ByteEntropy = new Dictionary<int, double> { [0] = double.NaN } });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PatternReport { PrefixConfidence = double.NaN });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new UidCandidate { Score = double.NaN });
+    }
+}
