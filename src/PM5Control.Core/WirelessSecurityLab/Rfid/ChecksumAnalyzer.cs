@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 
 namespace PM5Control.Core.WirelessSecurityLab.Rfid
 {
@@ -45,5 +44,72 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
             result[^1] = cs;
             return result;
         }
+
+        /// <summary>
+        /// Validates the BCC byte in every 5-byte ISO14443-A cascade-level
+        /// anticollision block. uidLength is the normalized UID length in bytes
+        /// (4, 7 or 10), not the length of the supplied anticollision data.
+        /// </summary>
+        public bool ValidateIso14443aBcc(byte[]? anticollisionData, int uidLength)
+        {
+            int expectedLength = GetAnticollisionDataLength(uidLength);
+            if (expectedLength < 0 || anticollisionData is null ||
+                anticollisionData.Length != expectedLength)
+                return false;
+
+            for (int offset = 0; offset < expectedLength; offset += 5)
+            {
+                byte bcc = 0;
+                for (int i = 0; i < 4; i++)
+                    bcc ^= anticollisionData[offset + i];
+
+                if (bcc != anticollisionData[offset + 4])
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Validates the cascade-tag placement for concatenated 5-byte
+        /// ISO14443-A anticollision blocks. Cascade Tag (0x88) is required
+        /// on every non-final cascade level and forbidden on the final level.
+        /// </summary>
+        public bool ValidateIso14443aCascadeTags(byte[]? anticollisionData, int uidLength)
+        {
+            int expectedLength = GetAnticollisionDataLength(uidLength);
+            if (expectedLength < 0 || anticollisionData is null ||
+                anticollisionData.Length != expectedLength)
+                return false;
+
+            return uidLength switch
+            {
+                4 => anticollisionData[0] != 0x88,
+                7 => anticollisionData[0] == 0x88 &&
+                     anticollisionData[5] != 0x88,
+                10 => anticollisionData[0] == 0x88 &&
+                      anticollisionData[5] == 0x88 &&
+                      anticollisionData[10] != 0x88,
+                _ => false
+            };
+        }
+
+        /// <summary>
+        /// Validates both BCC values and cascade-tag placement.
+        /// The input is concatenated cascade-level anticollision data, not a UID.
+        /// </summary>
+        public bool ValidateIso14443aAnticollisionData(byte[]? anticollisionData, int uidLength)
+        {
+            return ValidateIso14443aBcc(anticollisionData, uidLength) &&
+                   ValidateIso14443aCascadeTags(anticollisionData, uidLength);
+        }
+
+        private static int GetAnticollisionDataLength(int uidLength) => uidLength switch
+        {
+            4 => 5,
+            7 => 10,
+            10 => 15,
+            _ => -1
+        };
     }
 }
