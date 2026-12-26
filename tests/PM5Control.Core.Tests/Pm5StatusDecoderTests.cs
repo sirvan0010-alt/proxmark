@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 using PM5Control.Core.Protocols.Pm3;
 
 namespace PM5Control.Core.Tests;
@@ -15,9 +17,8 @@ public sealed class Pm5StatusDecoderTests
             0x2E, 0xFB,
             0x58, 0x02,
             0x20, 0x03,
-            0x84, 0x03,
+            0x84, 0x01,
             0x6E, 0x01,
-            0x1A, 0x01,
             0x00,
             0x02,
             0x63
