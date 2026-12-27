@@ -72,11 +72,49 @@ public sealed class RfidFoundationTests
     }
 
     [Fact]
-    public void IdentityProtocolMismatchIsAnError()
+    public void UnverifiedProfileProducesWarningsInsteadOfHardModelRejection()
     {
         var identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Em4100,
-            new byte[] { 1, 2, 3, 4 });
-        Assert.Contains(ChipIdentityFactory.Validate(identity), issue => issue.Code == "ProtocolMismatch");
+            new byte[] { 1, 2, 3, 4, 5, 6 });
+        var issues = ChipIdentityFactory.Validate(identity);
+
+        Assert.Contains(issues, issue => issue.Code == "ProfileUnverified" && issue.Severity == ValidationSeverity.Warning);
+        Assert.Contains(issues, issue => issue.Code == "ProtocolMismatchUnverified" && issue.Severity == ValidationSeverity.Warning);
+        Assert.Contains(issues, issue => issue.Code == "UidLengthUnverified" && issue.Severity == ValidationSeverity.Warning);
+        Assert.DoesNotContain(issues, issue => issue.Severity == ValidationSeverity.Error);
+    }
+
+    [Fact]
+    public void VerifiedProfileRequiresAnAbsoluteHttpsEvidenceReference()
+    {
+        var profile = new RfidModelProfile(
+            ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, true, new[] { 4 }, 16, 1024,
+            ProfileEvidenceStatus.DatasheetReviewed, "datasheet.pdf");
+
+        Assert.Contains(RfidModelProfileCatalog.Validate(profile),
+            issue => issue.Code == "ProfileEvidenceReference" && issue.Severity == ValidationSeverity.Error);
+    }
+
+    [Fact]
+    public void VerifiedProfileAcceptsAnHttpsEvidenceReference()
+    {
+        var profile = new RfidModelProfile(
+            ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, true, new[] { 4 }, 16, 1024,
+            ProfileEvidenceStatus.DatasheetReviewed, "https://example.org/datasheet");
+
+        Assert.DoesNotContain(RfidModelProfileCatalog.Validate(profile),
+            issue => issue.Code == "ProfileEvidenceReference");
+    }
+
+    [Fact]
+    public void ProfileRejectsUnknownEvidenceStatus()
+    {
+        var profile = new RfidModelProfile(
+            ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, true, new[] { 4 }, 16, 1024,
+            (ProfileEvidenceStatus)999, "https://example.org/source");
+
+        Assert.Contains(RfidModelProfileCatalog.Validate(profile),
+            issue => issue.Code == "ProfileEvidenceStatus" && issue.Severity == ValidationSeverity.Error);
     }
 
     [Fact]

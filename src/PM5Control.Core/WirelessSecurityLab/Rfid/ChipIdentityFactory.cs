@@ -40,17 +40,34 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
 
             if (RfidModelProfileCatalog.TryGet(identity.Model, out var profile))
             {
+                bool profileIsVerified = profile.EvidenceStatus != ProfileEvidenceStatus.Unverified;
+                if (!profileIsVerified)
+                    issues.Add(Warn("ProfileUnverified", "Profil modelu " + identity.Model + " zatím nemá ověřený zdroj; jeho modelové limity jsou pouze předběžné."));
+
                 if (identity.Protocol != profile.Protocol)
-                    issues.Add(Error("ProtocolMismatch", "Model " + identity.Model + " očekává protokol " + profile.Protocol + ", záznam uvádí " + identity.Protocol + "."));
+                {
+                    string message = "Model " + identity.Model + " očekává protokol " + profile.Protocol + ", záznam uvádí " + identity.Protocol + ".";
+                    issues.Add(profileIsVerified
+                        ? Error("ProtocolMismatch", message)
+                        : Warn("ProtocolMismatchUnverified", message + " Profil není ověřený."));
+                }
 
                 if (profile.UsesByteUid)
                 {
                     if (!profile.UidLengths.Contains(identity.UidSpan.Length))
-                        issues.Add(Error("UidLength", "Model " + identity.Model + " nepovoluje UID délky " + identity.UidSpan.Length + " B."));
+                    {
+                        string message = "Model " + identity.Model + " uvádí UID délky " + string.Join(", ", profile.UidLengths) + " B; záznam obsahuje " + identity.UidSpan.Length + " B.";
+                        issues.Add(profileIsVerified
+                            ? Error("UidLength", message)
+                            : Warn("UidLengthUnverified", message + " Profil není ověřený."));
+                    }
                 }
                 else if (!identity.UidSpan.IsEmpty)
                 {
-                    issues.Add(Error("UidNotApplicable", "Model " + identity.Model + " nepoužívá bajtové UID."));
+                    const string message = "Profil modelu uvádí, že nepoužívá bajtové UID.";
+                    issues.Add(profileIsVerified
+                        ? Error("UidNotApplicable", message)
+                        : Warn("UidNotApplicableUnverified", message + " Profil není ověřený."));
                 }
             }
             else if (identity.Model == ChipModel.RawUid)

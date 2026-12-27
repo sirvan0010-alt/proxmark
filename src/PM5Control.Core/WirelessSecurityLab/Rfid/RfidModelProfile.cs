@@ -107,9 +107,18 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
                 (capacity <= 0 || profile.MemoryUnitBytes is not int memoryUnit || capacity % memoryUnit != 0))
                 issues.Add(new ValidationIssue(ValidationSeverity.Error, "ProfileMemoryCapacity", "Kapacita musí být kladná a dělitelná velikostí paměťové jednotky."));
 
-            if (profile.EvidenceStatus != ProfileEvidenceStatus.Unverified &&
-                string.IsNullOrWhiteSpace(profile.EvidenceReference))
-                issues.Add(new ValidationIssue(ValidationSeverity.Error, "ProfileEvidenceMissing", "Ověřený profil musí uvádět konkrétní zdroj důkazu."));
+            if (!Enum.IsDefined(profile.EvidenceStatus))
+                issues.Add(new ValidationIssue(ValidationSeverity.Error, "ProfileEvidenceStatus", "Profil obsahuje neznámý stav důkazu."));
+
+            if (profile.EvidenceStatus != ProfileEvidenceStatus.Unverified)
+            {
+                if (!Uri.TryCreate(profile.EvidenceReference, UriKind.Absolute, out var evidenceUri) ||
+                    evidenceUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    issues.Add(new ValidationIssue(ValidationSeverity.Error, "ProfileEvidenceReference",
+                        "Ověřený profil musí uvádět konkrétní absolutní HTTPS odkaz na zdroj důkazu."));
+                }
+            }
 
             return Array.AsReadOnly(issues.ToArray());
         }
