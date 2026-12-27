@@ -123,15 +123,11 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
                     ValidateClassicData(issues, identity, data);
                     break;
                 case ChipModel.MifareUltralight:
-                    if (data.HasBlock0)
-                        issues.Add(Error("Block0NotApplicable", "Ultralight používá stránky po 4 bajtech; samostatný 16bajtový Classic Block0 sem nepatří."));
-                    if (data.MemorySpan.Length % 4 != 0)
-                        issues.Add(Error("MemoryAlignment", "Paměť Ultralight musí být uložena po 4bajtových stránkách."));
-                    // Ultralight is a family, not a single memory size. The largest
-                    // currently documented total EEPROM is 192 bytes (Ultralight C).
-                    // Keep the generic profile unverified; this is only an envelope check.
-                    if (data.MemorySpan.Length > 192)
-                        issues.Add(Warn("MemoryVariant", "Data přesahují 192 B, což je největší doložená EEPROM varianta v aktuálně pokryté rodině Ultralight; ověřte konkrétní model a rozsah dumpu."));
+                case ChipModel.MifareUltralightEv1_48:
+                case ChipModel.MifareUltralightEv1_128:
+                case ChipModel.MifareUltralightC:
+                case ChipModel.MifareUltralightNano:
+                    ValidateUltralightData(issues, identity, data);
                     break;
                 case ChipModel.Em4100:
                 case ChipModel.HidProxH10301:
@@ -187,6 +183,27 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
 
         public static bool IsConsistent(ChipIdentity? identity) => !HasErrors(Validate(identity));
         public static bool IsConsistent(CardSnapshot? snapshot) => !HasErrors(Validate(snapshot));
+
+        private static void ValidateUltralightData(List<ValidationIssue> issues, ChipIdentity identity, ChipData data)
+        {
+            if (data.HasBlock0)
+                issues.Add(Error("Block0NotApplicable", "Ultralight používá stránky po 4 bajtech; samostatný 16bajtový Classic Block0 sem nepatří."));
+            if (data.MemorySpan.Length % 4 != 0)
+                issues.Add(Error("MemoryAlignment", "Paměť Ultralight musí být uložena po 4bajtových stránkách."));
+            if (data.MemorySpan.IsEmpty)
+                return;
+
+            if (RfidModelProfileCatalog.TryGet(identity.Model, out var profile) && profile.MemoryCapacityBytes is int totalCapacity)
+            {
+                if (data.MemorySpan.Length > totalCapacity)
+                    issues.Add(Warn("MemoryCapacity", "Pozorovaný dump přesahuje doloženou celkovou EEPROM varianty " + identity.Model + " (" + totalCapacity + " B); ověřte model a rozsah dat."));
+            }
+            else if (identity.Model == ChipModel.MifareUltralight && data.MemorySpan.Length > 192)
+            {
+                // Generic family fallback only; Nano total EEPROM is intentionally unknown.
+                issues.Add(Warn("MemoryVariant", "Data přesahují 192 B, což je největší doložená celková EEPROM v aktuálně pokrytých variantách; ověřte konkrétní model a rozsah dumpu."));
+            }
+        }
 
         private static void ValidateClassicData(List<ValidationIssue> issues, ChipIdentity identity, ChipData data)
         {

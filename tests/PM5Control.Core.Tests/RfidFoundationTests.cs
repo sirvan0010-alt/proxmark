@@ -131,6 +131,65 @@ public sealed class RfidFoundationTests
     }
 
     [Fact]
+    public void UltralightVariantProfilesExposeDistinctDocumentedMemoryLimits()
+    {
+        Assert.True(RfidModelProfileCatalog.TryGet(ChipModel.MifareUltralightEv1_48, out var ev1_48));
+        Assert.True(RfidModelProfileCatalog.TryGet(ChipModel.MifareUltralightEv1_128, out var ev1_128));
+        Assert.True(RfidModelProfileCatalog.TryGet(ChipModel.MifareUltralightC, out var ultralightC));
+        Assert.True(RfidModelProfileCatalog.TryGet(ChipModel.MifareUltralightNano, out var nano));
+
+        Assert.Equal(80, ev1_48.MemoryCapacityBytes);
+        Assert.Equal(48, ev1_48.UserMemoryCapacityBytes);
+        Assert.Equal(164, ev1_128.MemoryCapacityBytes);
+        Assert.Equal(128, ev1_128.UserMemoryCapacityBytes);
+        Assert.Equal(192, ultralightC.MemoryCapacityBytes);
+        Assert.Equal(144, ultralightC.UserMemoryCapacityBytes);
+        Assert.Null(nano.MemoryCapacityBytes);
+        Assert.Equal(40, nano.UserMemoryCapacityBytes);
+        Assert.Equal(ProfileEvidenceStatus.ManufacturerDocumentReviewed, nano.EvidenceStatus);
+        Assert.All(new[] { ev1_48, ev1_128, ultralightC, nano }, profile =>
+        {
+            Assert.NotEqual(ProfileEvidenceStatus.Unverified, profile.EvidenceStatus);
+            Assert.Equal(new[] { 7 }, profile.UidLengths);
+        });
+        Assert.Empty(RfidModelProfileCatalog.ValidateCatalog());
+    }
+
+    [Fact]
+    public void UltralightVariantValidationUsesExactTotalEepromWhenKnown()
+    {
+        var ev1_48 = new ChipIdentity(ChipModel.MifareUltralightEv1_48, RfidProtocol.Iso14443A,
+            new byte[] { 4, 1, 2, 3, 4, 5, 6 });
+        Assert.DoesNotContain(ChipIdentityFactory.ValidateData(ev1_48, new ChipData(memory: new byte[80])),
+            issue => issue.Code == "MemoryCapacity");
+        Assert.Contains(ChipIdentityFactory.ValidateData(ev1_48, new ChipData(memory: new byte[84])),
+            issue => issue.Code == "MemoryCapacity" && issue.Severity == ValidationSeverity.Warning);
+
+        var nano = new ChipIdentity(ChipModel.MifareUltralightNano, RfidProtocol.Iso14443A,
+            new byte[] { 4, 1, 2, 3, 4, 5, 6 });
+        Assert.DoesNotContain(ChipIdentityFactory.ValidateData(nano, new ChipData(memory: new byte[192])),
+            issue => issue.Code == "MemoryCapacity" || issue.Code == "MemoryVariant");
+    }
+
+    [Fact]
+    public void ExplicitUltralightVariantsAreRecognizedAsVerifiedProfiles()
+    {
+        foreach (var model in new[]
+        {
+            ChipModel.MifareUltralightEv1_48,
+            ChipModel.MifareUltralightEv1_128,
+            ChipModel.MifareUltralightC,
+            ChipModel.MifareUltralightNano
+        })
+        {
+            var identity = new ChipIdentity(model, RfidProtocol.Iso14443A, new byte[7]);
+            var issues = ChipIdentityFactory.Validate(identity);
+            Assert.DoesNotContain(issues, issue => issue.Code == "ProfileUnverified");
+            Assert.DoesNotContain(issues, issue => issue.Code == "UidLength");
+        }
+    }
+
+    [Fact]
     public void VerifiedProfileRequiresAnAbsoluteHttpsEvidenceReference()
     {
         var profile = new RfidModelProfile(

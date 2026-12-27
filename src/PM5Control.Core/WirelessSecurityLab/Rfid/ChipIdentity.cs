@@ -19,7 +19,12 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
         MifareUltralight = 3,
         Em4100 = 4,
         HidProxH10301 = 5,
-        RawUid = 6
+        RawUid = 6,
+        // Explicit variants appended to preserve existing serialized enum values.
+        MifareUltralightEv1_48 = 7,
+        MifareUltralightEv1_128 = 8,
+        MifareUltralightC = 9,
+        MifareUltralightNano = 10
     }
 
     /// <summary>
