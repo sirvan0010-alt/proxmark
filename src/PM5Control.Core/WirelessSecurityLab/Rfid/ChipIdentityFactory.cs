@@ -127,8 +127,11 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
                         issues.Add(Error("Block0NotApplicable", "Ultralight používá stránky po 4 bajtech; samostatný 16bajtový Classic Block0 sem nepatří."));
                     if (data.MemorySpan.Length % 4 != 0)
                         issues.Add(Error("MemoryAlignment", "Paměť Ultralight musí být uložena po 4bajtových stránkách."));
-                    if (data.MemorySpan.Length > 64)
-                        issues.Add(Warn("MemoryVariant", "Data přesahují 64 B; ověřte konkrétní variantu čipu a její kapacitu."));
+                    // Ultralight is a family, not a single memory size. The largest
+                    // currently documented total EEPROM is 192 bytes (Ultralight C).
+                    // Keep the generic profile unverified; this is only an envelope check.
+                    if (data.MemorySpan.Length > 192)
+                        issues.Add(Warn("MemoryVariant", "Data přesahují 192 B, což je největší doložená EEPROM varianta v aktuálně pokryté rodině Ultralight; ověřte konkrétní model a rozsah dumpu."));
                     break;
                 case ChipModel.Em4100:
                 case ChipModel.HidProxH10301:

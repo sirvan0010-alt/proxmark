@@ -56,8 +56,8 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
             new ReadOnlyDictionary<ChipModel, RfidModelProfile>(
                 new Dictionary<ChipModel, RfidModelProfile>
                 {
-                    [ChipModel.MifareClassic1K] = new(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, true, new[] { 4 }, 16, 1024),
-                    [ChipModel.MifareClassic4K] = new(ChipModel.MifareClassic4K, RfidProtocol.Iso14443A, true, new[] { 4 }, 16, 4096),
+                    [ChipModel.MifareClassic1K] = new(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, true, new[] { 4, 7 }, 16, 1024, ProfileEvidenceStatus.DatasheetReviewed, "https://www.nxp.com/docs/en/data-sheet/MF1S50YYX_V1.pdf"),
+                    [ChipModel.MifareClassic4K] = new(ChipModel.MifareClassic4K, RfidProtocol.Iso14443A, true, new[] { 4, 7 }, 16, 4096, ProfileEvidenceStatus.DatasheetReviewed, "https://www.nxp.com/docs/en/data-sheet/MF1S70YYX_V1.pdf"),
                     [ChipModel.MifareUltralight] = new(ChipModel.MifareUltralight, RfidProtocol.Iso14443A, true, new[] { 7 }, 4, null),
                     [ChipModel.Em4100] = new(ChipModel.Em4100, RfidProtocol.Em4100, true, new[] { 5 }, null, null),
                     [ChipModel.HidProxH10301] = new(ChipModel.HidProxH10301, RfidProtocol.HidProx, false, Array.Empty<int>(), null, null)

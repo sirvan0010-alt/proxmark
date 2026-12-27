@@ -74,7 +74,7 @@ public sealed class RfidFoundationTests
     [Fact]
     public void UnverifiedProfileProducesWarningsInsteadOfHardModelRejection()
     {
-        var identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Em4100,
+        var identity = new ChipIdentity(ChipModel.MifareUltralight, RfidProtocol.Em4100,
             new byte[] { 1, 2, 3, 4, 5, 6 });
         var issues = ChipIdentityFactory.Validate(identity);
 
@@ -82,6 +82,52 @@ public sealed class RfidFoundationTests
         Assert.Contains(issues, issue => issue.Code == "ProtocolMismatchUnverified" && issue.Severity == ValidationSeverity.Warning);
         Assert.Contains(issues, issue => issue.Code == "UidLengthUnverified" && issue.Severity == ValidationSeverity.Warning);
         Assert.DoesNotContain(issues, issue => issue.Severity == ValidationSeverity.Error);
+    }
+
+    [Fact]
+    public void ClassicProfilesAcceptBothDocumentedUidRepresentations()
+    {
+        foreach (var model in new[] { ChipModel.MifareClassic1K, ChipModel.MifareClassic4K })
+        {
+            foreach (int length in new[] { 4, 7 })
+            {
+                var identity = new ChipIdentity(model, RfidProtocol.Iso14443A, new byte[length]);
+                var issues = ChipIdentityFactory.Validate(identity);
+                Assert.DoesNotContain(issues, issue => issue.Code == "UidLength");
+                Assert.DoesNotContain(issues, issue => issue.Code == "UidLengthUnverified");
+                Assert.DoesNotContain(issues, issue => issue.Code == "ProfileUnverified");
+            }
+        }
+    }
+
+    [Fact]
+    public void ClassicProfilesRejectUndocumentedUidLength()
+    {
+        var identity = new ChipIdentity(ChipModel.MifareClassic1K, RfidProtocol.Iso14443A, new byte[5]);
+        Assert.Contains(ChipIdentityFactory.Validate(identity),
+            issue => issue.Code == "UidLength" && issue.Severity == ValidationSeverity.Error);
+    }
+
+    [Fact]
+    public void UltralightAcceptsKnownLargeFamilyMemorySizesWithoutVariantWarning()
+    {
+        var identity = new ChipIdentity(ChipModel.MifareUltralight, RfidProtocol.Iso14443A,
+            new byte[] { 4, 1, 2, 3, 4, 5, 6 });
+        foreach (int length in new[] { 128, 144, 192 })
+        {
+            var issues = ChipIdentityFactory.ValidateData(identity, new ChipData(memory: new byte[length]));
+            Assert.DoesNotContain(issues, issue => issue.Code == "MemoryVariant");
+            Assert.DoesNotContain(issues, issue => issue.Code == "MemoryAlignment");
+        }
+    }
+
+    [Fact]
+    public void UltralightWarnsWhenObservedMemoryExceedsKnownFamilyEnvelope()
+    {
+        var identity = new ChipIdentity(ChipModel.MifareUltralight, RfidProtocol.Iso14443A,
+            new byte[] { 4, 1, 2, 3, 4, 5, 6 });
+        var issues = ChipIdentityFactory.ValidateData(identity, new ChipData(memory: new byte[196]));
+        Assert.Contains(issues, issue => issue.Code == "MemoryVariant" && issue.Severity == ValidationSeverity.Warning);
     }
 
     [Fact]
