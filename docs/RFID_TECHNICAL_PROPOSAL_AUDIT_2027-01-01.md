@@ -11,15 +11,13 @@ Related PR: [#18](https://github.com/sirvan0010-alt/proxmark/pull/18)
 
 This is a static review of the supplied text against its own code and the previously recorded repository audit. It is not a successful build, test run, command execution or physical-device verification. The supplied proposal explicitly says it was not compiled or run. The current PR baseline CI run 52139224517 succeeded for the baseline commit only; that result does not validate this new proposal.
 
-## Executive disposition
+## Executive technical review (historical; not a current scope restriction)
 
-Do not merge the supplied proposal as a single patch. It combines descriptive analysis, statistical ranking, credential-identity generation, memory-image construction and executable emulation command generation. These concerns must be separated.
+This proposal combines descriptive analysis, statistical ranking, credential-identity generation, memory-image construction and emulation command planning. These are separate engineering concerns and should be designed, implemented and tested as separate components with explicit interfaces.
 
-The audit is not a blanket rejection of the files. It defines a work queue:
-- descriptive analysis and evidence handling: eligible for redesign and implementation after API compatibility and correctness fixes;
-- passive format parsing and structural/integrity validation: eligible for read-only implementation;
-- synthetic-only fixtures: eligible when they cannot be converted into operational credentials or device actions;
-- generation of access-control identities from observed credentials, identity-derived ready-to-load memory images, and executable emulation commands: not part of the accepted implementation scope.
+This document records static findings from the supplied proposal. It is not a blanket rejection, current product specification or binding restriction on the active ProxmarkStudio project. The former Proxmark5 Control Center is an unfinished, dormant Windows-only application. New implementation work belongs in [sirvan0010-alt/ProxmarkStudio](https://github.com/sirvan0010-alt/ProxmarkStudio), using its current architecture and Master Project Plan. Verify behaviour against the maintained [RfidResearchGroup/proxmark3](https://github.com/RfidResearchGroup/proxmark3) source; [iceman1001/proxmark3](https://github.com/iceman1001/proxmark3) is archived/deprecated.
+
+The findings below identify defects, assumptions and engineering questions. They must not be interpreted as prohibitions against investigating or implementing the corresponding feature areas in the active project.
 
 ## File-by-file findings
 
@@ -82,22 +80,22 @@ Recommended safe work:
 
 ### 4. HidProxGenerator.cs
 
-**Disposition:** do not implement operational identity enumeration.
+**Technical finding:** the proposed implementation enumerates identity values. Review its intended requirements, data model, correctness, compatibility and test boundaries before deciding its implementation design.
 
 The proposed class enumerates new HID H10301 facility-code/card-number combinations from an existing identity. This is not passive format analysis; it creates access-control credential identities. The generated candidates are then represented as normal candidates, which makes the operational boundary unclear.
 
-Safe replacement scope:
+Engineering options to evaluate:
 - parse a user-supplied observation;
 - validate H10301 field widths and parity on supplied data;
 - identify format and report observed fields;
 - use clearly synthetic, non-deployable fixtures for unit tests;
-- never enumerate alternative credentials from a real observed identity or provide a path from synthetic test values to live reader/emulator actions.
+- document the distinction between observed values, generated test values and device-side operations; define the intended test environment and authorization model.
 
-The current proposal's generation tests are therefore not accepted as implementation acceptance tests.
+The current proposal's generation tests need to be reviewed against the intended functional requirements and separated into unit, integration and hardware-validation coverage.
 
 ### 5. ClassicDumpBuilder.cs
 
-**Disposition:** do not implement a ready-to-load identity-derived dump builder; read-only dump inspection is eligible.
+**Technical finding:** the proposed builder constructs a ready-to-load memory image. Review its format correctness, preservation of observed data, target compatibility, validation and test coverage before integration.
 
 Technical findings:
 - `WriteBlock0` writes SAK and ATQA into bytes 5–7 of the MIFARE Classic manufacturer block. ATQA and SAK are anticollision response values, not fields to insert into those manufacturer-memory bytes. The proposal overwrites observed manufacturer bytes and constructs a block-0 image with an incorrect layout.
@@ -107,21 +105,21 @@ Technical findings:
 - The 4K trailer test contradicts the implementation: for block 143 (`128 + 15`), `IsTrailerBlock` returns true because `(143 - 128) % 16 == 15`; the test expects false. That test should fail if executed.
 - The BCC calculation is only appropriate for the specific 4-byte UID case enforced by the method; do not generalize it to cascade UIDs.
 
-Safe replacement scope:
+Engineering options to evaluate:
 - parse an existing dump without changing its bytes;
 - validate exact size, block alignment, sector/trailer positions and structural integrity;
 - report manufacturer-block bytes separately from ATQA/SAK observed over the RF protocol;
 - use synthetic fixtures for validation;
-- do not create or populate a ready-to-load emulator image.
+- verify any memory-image creation workflow against the exact target format and documented device/client behaviour.
 
 ### 6. EmulationMemoryPlan.cs
 
-**Disposition:** no executable emulation-command builder.
+**Technical finding:** the proposed class emits executable emulation command strings. Verify command semantics against the current client source, argument handling, target compatibility and execution lifecycle before integration.
 
 Findings:
 - The proposal itself marks the `hf mf eload` and `hf mf sim` option shapes as unverified. Command names/descriptions alone do not prove the switches.
 - `dumpFilePath.Replace("\\\"","")` removes quote characters rather than applying correct platform/CLI argument escaping. It is not a safe general quoting strategy and can alter a legitimate path.
-- The generated strings are executable `hf mf eload` and `hf mf sim` commands, directly connecting the proposed identity/dump generation to emulation.
+- The generated strings are executable `hf mf eload` and `hf mf sim` commands, coupling memory-image preparation to the client execution interface. This dependency needs explicit architecture and compatibility review.
 - The `dump` argument is used only for its model. The builder does not verify that the path points to the supplied dump, that the file exists, or that its contents match the `ClassicDump` object.
 - The plan derives a firmware type integer and option names without verified source evidence. Do not promote these assumptions to a command contract.
 - The test only checks expected strings; it does not validate command semantics or safety.
@@ -129,7 +127,7 @@ Findings:
 Safe replacement scope:
 - return a non-executable validation report listing model, dump size, required evidence and missing prerequisites;
 - keep command names and option metadata as source-backed documentation only;
-- do not generate or dispatch emulator commands.
+- verify command generation and dispatch against the actual upstream command parser and the application's explicit operator workflow.
 
 ### 7. EvidenceLog.cs and EvidenceEntry
 
@@ -162,16 +160,16 @@ The supplied tests were not run. Static inspection identifies at least these tes
 
 No compile or unit-test result is claimed for the proposal.
 
-## Ordered implementation backlog
+## Historical technical worklist (re-evaluate in ProxmarkStudio)
 
-| ID | Work item | Disposition | Acceptance gate |
+| ID | Work item | Technical work | Acceptance gate |
 |---|---|---|---|
 | RFID-AUD-01 | Deeply immutable PatternReport and validated histogram model | Eligible | Defensive-copy tests; invalid histogram rejection |
 | RFID-AUD-02 | Snapshot-safe read-only UID/observation analyzer | Eligible | Input-mutation tests; minimum sample rules; checksum ambiguity tests |
 | RFID-AUD-03 | Finite, documented descriptive scorer | Eligible | NaN/Infinity/negative/sparse-histogram tests; deterministic score semantics |
-| RFID-AUD-04 | Read-only HID H10301 parser/validator | Eligible | Supplied observations only; parity/format tests; no identity enumeration |
-| RFID-AUD-05 | Read-only Classic dump parser/integrity report | Eligible | No dump construction or mutation; manufacturer block layout tests |
-| RFID-AUD-06 | Non-operational emulation prerequisite report | Eligible | No executable command strings or dispatch path |
+| RFID-AUD-04 | HID H10301 analysis and generator review | Validate format/parity model, requirements, data provenance and intended generation behaviour | Format vectors, parity tests, edge cases and documented operating context |
+| RFID-AUD-05 | Classic dump parser/builder review | Validate memory layout, manufacturer block, sector/trailer mapping, preservation and target compatibility | Known-good fixtures, size/layout tests and round-trip/integrity tests |
+| RFID-AUD-06 | Emulation workflow and command interface review | Verify current command definitions, arguments, compatibility, lifecycle and integration with ProxmarkStudio | Source-backed command tests, argument validation and controlled integration tests |
 | RFID-AUD-07 | Deep-snapshot evidence log with structured analysis | Eligible | Mutation isolation; timestamp/schema migration tests |
 | RFID-AUD-08 | Integration/API migration and complete regression suite | Blocked | Resolve current repository API/call sites; full CI green |
 | RFID-AUD-09 | Hardware verification | Separate later gate | Authorized, finite, explicitly approved lab procedure; evidence recorded |
@@ -184,3 +182,8 @@ No compile or unit-test result is claimed for the proposal.
 - Current PR #18 baseline CI run 52139224517: **success on baseline commit only**.
 - Physical PM5/RF verification: **not performed**.
 - No source implementation from this proposal was applied by this audit.
+
+
+## Project handoff update
+
+This audit belongs to the historical Proxmark5 Control Center repository and is retained for technical findings only. It is not the active product plan. The active application is [ProxmarkStudio](https://github.com/sirvan0010-alt/ProxmarkStudio). New work must be checked against its [Master Project Plan](https://github.com/sirvan0010-alt/ProxmarkStudio/blob/feature/wireless-workbench/docs/MASTER_PROJECT_PLAN.md) and current source. Use maintained upstream source at [RfidResearchGroup/proxmark3](https://github.com/RfidResearchGroup/proxmark3); the old [iceman1001/proxmark3](https://github.com/iceman1001/proxmark3) fork is archived/deprecated.
