@@ -375,3 +375,31 @@ Scope:
 The specification explicitly rejects unattended brute-force, UID-sweep or credential-guessing loops against live access-control readers. This is a requirements item only; do not mark it implemented until protocol inventory, code, tests, reports and PM5-specific evidence satisfy the acceptance criteria.
 
 Implementation order: protocol inventory → evidence-labelled data model → offline fixtures → read-only card inspector → passive reader observer → report/export → separately reviewed lab validation → hardware verification.
+
+
+## P8.1 — Audit and controlled disposition of proposed RFID technical files
+
+The user-supplied C# proposal reviewed on 2027-01-01 is tracked in [docs/RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md](RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md).
+
+This is a durable audit backlog, not an implementation approval. Each source file must receive an independent technical review and disposition before code is written.
+
+| Audit item | Source area | Current disposition | Next permitted work |
+|---|---|---|---|
+| RFID-AUD-01 | PatternReport / histograms | Redesign required | Deep immutability, validation, deterministic statistics |
+| RFID-AUD-02 | UidPatternAnalyzer | Eligible after correction | Snapshot-safe read-only analysis, minimum sample rules |
+| RFID-AUD-03 | CandidateScorer | Redesign required | Finite weights, validated histograms, documented heuristic score |
+| RFID-AUD-04 | HidProxGenerator | Operational generator not accepted | Read-only H10301 parsing, parity and format validation |
+| RFID-AUD-05 | ClassicDumpBuilder | Ready-to-load dump construction not accepted | Read-only dump parser, structural and integrity report |
+| RFID-AUD-06 | EmulationMemoryPlan | Executable command builder not accepted | Non-operational prerequisite/compatibility report |
+| RFID-AUD-07 | EvidenceLog | Eligible after migration review | Deep snapshots, structured evidence, deterministic clock |
+| RFID-AUD-08 | API integration and tests | Blocked | Verify current repository call sites, compile and full CI |
+| RFID-AUD-09 | Physical PM5/RF validation | Separate later gate | Authorized, finite, explicit lab test with evidence |
+
+Rules:
+1. An implementation refusal is not a reason to omit technical review or discard the proposal.
+2. Keep descriptive/read-only analysis separate from credential generation, memory-image construction and device/emulator actions.
+3. Do not mark proposed code implemented, compiled or tested until the actual repository source is changed and the corresponding checks pass.
+4. Preserve source files and audit findings in GitHub; update this section whenever an item changes status.
+5. The existing P8 safety boundaries remain in force. No unattended credential guessing, UID sweep or brute-force loop against live access-control readers.
+6. CI success on a baseline commit does not validate a later proposal or new commit.
+
