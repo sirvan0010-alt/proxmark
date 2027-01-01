@@ -124,7 +124,7 @@ Findings:
 - The plan derives a firmware type integer and option names without verified source evidence. Do not promote these assumptions to a command contract.
 - The test only checks expected strings; it does not validate command semantics or safety.
 
-Safe replacement scope:
+Engineering options to evaluate:
 - return a non-executable validation report listing model, dump size, required evidence and missing prerequisites;
 - keep command names and option metadata as source-backed documentation only;
 - verify command generation and dispatch against the actual upstream command parser and the application's explicit operator workflow.
@@ -156,7 +156,7 @@ The supplied tests were not run. Static inspection identifies at least these tes
 2. `Evidence_Is_Snapshot_And_NaN_Confidence_Is_Text` indexes an empty Block0 array and throws.
 3. `Analyzer_Single_Sample_Detects_Xor_And_Confidence_Is_NaN` encodes a checksum inference from one sample; this is a design flaw even though the sample does match the XOR relation.
 4. `Memory_Plan_Builds_Eload_And_Sim_Steps` asserts command-string output without verifying command options or execution safety.
-5. HID generator tests assert credential identity enumeration and are not acceptable for the approved implementation scope.
+5. HID generator tests assert credential identity enumeration; review their expected behaviour and coverage against the active ProxmarkStudio requirements.
 
 No compile or unit-test result is claimed for the proposal.
 
@@ -165,13 +165,13 @@ No compile or unit-test result is claimed for the proposal.
 | ID | Work item | Technical work | Acceptance gate |
 |---|---|---|---|
 | RFID-AUD-01 | Deeply immutable PatternReport and validated histogram model | Eligible | Defensive-copy tests; invalid histogram rejection |
-| RFID-AUD-02 | Snapshot-safe read-only UID/observation analyzer | Eligible | Input-mutation tests; minimum sample rules; checksum ambiguity tests |
+| RFID-AUD-02 | Snapshot-safe UID/observation analyzer | Engineering review | Input-mutation tests; minimum sample rules; checksum ambiguity tests |
 | RFID-AUD-03 | Finite, documented descriptive scorer | Eligible | NaN/Infinity/negative/sparse-histogram tests; deterministic score semantics |
 | RFID-AUD-04 | HID H10301 analysis and generator review | Validate format/parity model, requirements, data provenance and intended generation behaviour | Format vectors, parity tests, edge cases and documented operating context |
 | RFID-AUD-05 | Classic dump parser/builder review | Validate memory layout, manufacturer block, sector/trailer mapping, preservation and target compatibility | Known-good fixtures, size/layout tests and round-trip/integrity tests |
 | RFID-AUD-06 | Emulation workflow and command interface review | Verify current command definitions, arguments, compatibility, lifecycle and integration with ProxmarkStudio | Source-backed command tests, argument validation and controlled integration tests |
 | RFID-AUD-07 | Deep-snapshot evidence log with structured analysis | Eligible | Mutation isolation; timestamp/schema migration tests |
-| RFID-AUD-08 | Integration/API migration and complete regression suite | Blocked | Resolve current repository API/call sites; full CI green |
+| RFID-AUD-08 | Integration/API migration and complete regression suite | Pending current-project integration review | Resolve current repository API/call sites; full CI green |
 | RFID-AUD-09 | Hardware verification | Separate later gate | Authorized, finite, explicitly approved lab procedure; evidence recorded |
 
 ## Current status
