@@ -361,45 +361,36 @@ They use the existing transport/correlation path and reject non-success response
 Next: add simulator/transport fixtures and conditional Inspector orchestration based on `compiled_with_bwm` / `compiled_with_cep`.
 
 
-## P8 — RFID/NFC analysis and controlled validation (requirements added)
+## P8 — RFID/NFC workstream (historical Control Center record)
 
-The durable specification is [docs/RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md](RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md), tracked by issue [#16](https://github.com/sirvan0010-alt/proxmark/issues/16).
+This section records the earlier RFID/NFC requirements created for the Windows-only Proxmark5 Control Center. That application is unfinished and dormant; it is not the active product roadmap.
 
-Scope:
-1. Unknown Card Inspector for evidence-backed LF/HF identification.
-2. Reader Field / Protocol Observer with strict separation of field detection, observed protocol, inferred technology and unknown authorization policy.
-3. Technology-specific security assessment that distinguishes identifier exposure, cryptographic weakness, key recovery and actual access authorization.
-4. Offline simulator and recorded-trace fixtures.
-5. Controlled lab validation only with operator-supplied finite test credentials on owned/authorized readers, explicit start, visible bounds, rate limiting, cancellation and stop.
+**Current active application:** [sirvan0010-alt/ProxmarkStudio](https://github.com/sirvan0010-alt/ProxmarkStudio), the new multiplatform project. RFID research, protocol support, generators, parsers, emulation workflows, tests and user-facing integration must be planned and implemented against ProxmarkStudio's current architecture and Master Project Plan.
 
-The specification explicitly rejects unattended brute-force, UID-sweep or credential-guessing loops against live access-control readers. This is a requirements item only; do not mark it implemented until protocol inventory, code, tests, reports and PM5-specific evidence satisfy the acceptance criteria.
+**Upstream firmware/client source:** [RfidResearchGroup/proxmark3](https://github.com/RfidResearchGroup/proxmark3). The older [iceman1001/proxmark3](https://github.com/iceman1001/proxmark3) repository is archived/deprecated; use it for historical comparison only and prefer the maintained RRG repository for current source and protocol behaviour.
 
-Implementation order: protocol inventory → evidence-labelled data model → offline fixtures → read-only card inspector → passive reader observer → report/export → separately reviewed lab validation → hardware verification.
+The historical P8/P8.1 restrictions and dispositions below are superseded for new ProxmarkStudio work. They must not be copied into new-agent instructions as binding scope restrictions. Retain the historical technical findings as review material, verify every assumption against current upstream source, and make current implementation decisions in the ProxmarkStudio repository.
 
+### Historical C# proposal audit
 
-## P8.1 — Audit and controlled disposition of proposed RFID technical files
+The original user-supplied C# proposal review is retained in [docs/RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md](RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md). It is a static technical review, not a current product specification or a blanket implementation prohibition.
 
-The user-supplied C# proposal reviewed on 2027-01-01 is tracked in [docs/RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md](RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md).
+The seven source areas remain relevant as candidate functionality:
+- PatternReport and histogram model;
+- UidPatternAnalyzer;
+- CandidateScorer;
+- HidProxGenerator;
+- ClassicDumpBuilder;
+- EmulationMemoryPlan;
+- EvidenceLog.
 
-This is a durable audit backlog, not an implementation approval. Each source file must receive an independent technical review and disposition before code is written.
+For each area, the active ProxmarkStudio team should establish source provenance, intended behaviour, architecture fit, upstream compatibility, correctness, tests and hardware validation requirements. No component should be considered implemented merely because it appears in the historical proposal.
 
-| Audit item | Source area | Current disposition | Next permitted work |
-|---|---|---|---|
-| RFID-AUD-01 | PatternReport / histograms | Redesign required | Deep immutability, validation, deterministic statistics |
-| RFID-AUD-02 | UidPatternAnalyzer | Eligible after correction | Snapshot-safe read-only analysis, minimum sample rules |
-| RFID-AUD-03 | CandidateScorer | Redesign required | Finite weights, validated histograms, documented heuristic score |
-| RFID-AUD-04 | HidProxGenerator | Operational generator not accepted | Read-only H10301 parsing, parity and format validation |
-| RFID-AUD-05 | ClassicDumpBuilder | Ready-to-load dump construction not accepted | Read-only dump parser, structural and integrity report |
-| RFID-AUD-06 | EmulationMemoryPlan | Executable command builder not accepted | Non-operational prerequisite/compatibility report |
-| RFID-AUD-07 | EvidenceLog | Eligible after migration review | Deep snapshots, structured evidence, deterministic clock |
-| RFID-AUD-08 | API integration and tests | Blocked | Verify current repository call sites, compile and full CI |
-| RFID-AUD-09 | Physical PM5/RF validation | Separate later gate | Authorized, finite, explicit lab test with evidence |
+### Current project of record
 
-Rules:
-1. An implementation refusal is not a reason to omit technical review or discard the proposal.
-2. Keep descriptive/read-only analysis separate from credential generation, memory-image construction and device/emulator actions.
-3. Do not mark proposed code implemented, compiled or tested until the actual repository source is changed and the corresponding checks pass.
-4. Preserve source files and audit findings in GitHub; update this section whenever an item changes status.
-5. The existing P8 safety boundaries remain in force. No unattended credential guessing, UID sweep or brute-force loop against live access-control readers.
-6. CI success on a baseline commit does not validate a later proposal or new commit.
+- Product repository: https://github.com/sirvan0010-alt/ProxmarkStudio
+- Active roadmap: https://github.com/sirvan0010-alt/ProxmarkStudio/blob/feature/wireless-workbench/docs/MASTER_PROJECT_PLAN.md
+- Upstream firmware/client: https://github.com/RfidResearchGroup/proxmark3
+- Historical Iceman fork: https://github.com/iceman1001/proxmark3
 
+All future RFID implementation status, acceptance criteria and AI handoff instructions belong in ProxmarkStudio's Master Project Plan, not in this dormant Control Center plan.
