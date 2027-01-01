@@ -2,56 +2,95 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Buffers.Binary;
 
 namespace PM5Control.Core.WirelessSecurityLab.Rfid
 {
     /// <summary>
-    /// Offline UID candidate generator. Multiple strategies are combined (union).
-    /// Does not communicate with hardware.
+    /// Offline raw-byte candidate generator. It does not communicate with hardware
+    /// and does not establish that a candidate is a valid ISO14443-A UID.
     /// </summary>
     public sealed class UidGenerator
     {
+        public const int MaximumUidLength = 64;
+        public const int MaximumCandidateCount = 10000;
+
         public IEnumerable<UidCandidate> GenerateCandidates(
             byte[] baseUid,
             FuzzingStrategy strategies,
             int maxCandidates = 1000)
         {
             if (baseUid is null) throw new ArgumentNullException(nameof(baseUid));
-            if (baseUid.Length == 0) return Array.Empty<UidCandidate>();
+            if (maxCandidates < 0 || maxCandidates > MaximumCandidateCount)
+                throw new ArgumentOutOfRangeException(nameof(maxCandidates),
+                    $"Candidate limit must be between 0 and {MaximumCandidateCount}.");
+            if ((strategies & ~FuzzingStrategy.All) != 0)
+                throw new ArgumentOutOfRangeException(nameof(strategies), "Unknown strategy flags are not supported.");
+            if (baseUid.Length > MaximumUidLength)
+                throw new ArgumentOutOfRangeException(nameof(baseUid),
+                    $"UID byte input cannot exceed {MaximumUidLength} bytes.");
+            if (baseUid.Length == 0 || maxCandidates == 0 || strategies == FuzzingStrategy.None)
+                return Array.Empty<UidCandidate>();
 
-            var results = new HashSet<UidCandidate>(new UidEqualityComparer());
+            // Snapshot caller-owned input. Candidate generation is eager and bounded by
+            // the number of unique results accepted below.
+            var uid = (byte[])baseUid.Clone();
+            var candidates = new List<UidCandidate>(Math.Min(maxCandidates, 256));
+            var indexes = new Dictionary<UidCandidate, int>(new UidEqualityComparer());
 
-            if (strategies.HasFlag(FuzzingStrategy.BitFlip))
-                foreach (var c in GenerateBitFlips(baseUid)) results.Add(c);
+            void Add(UidCandidate candidate)
+            {
+                if (indexes.TryGetValue(candidate, out int index))
+                {
+                    var existing = candidates[index];
+                    var sources = existing.Source.Split('+', StringSplitOptions.RemoveEmptyEntries)
+                        .ToHashSet(StringComparer.Ordinal);
+                    sources.Add(candidate.Source);
+                    candidates[index] = existing with { Source = string.Join("+", sources.OrderBy(s => s, StringComparer.Ordinal)) };
+                    return;
+                }
 
-            if (strategies.HasFlag(FuzzingStrategy.NibbleByteMutation))
-                foreach (var c in GenerateNibbleMutations(baseUid)) results.Add(c);
+                if (candidates.Count >= maxCandidates) return;
+                indexes.Add(candidate, candidates.Count);
+                candidates.Add(candidate);
+            }
 
-            if (strategies.HasFlag(FuzzingStrategy.IncrementalDecremental))
-                foreach (var c in GenerateIncrementalDecremental(baseUid)) results.Add(c);
+            void Consume(IEnumerable<UidCandidate> sequence)
+            {
+                foreach (var candidate in sequence)
+                {
+                    Add(candidate);
+                    if (candidates.Count >= maxCandidates) break;
+                }
+            }
 
-            if (strategies.HasFlag(FuzzingStrategy.PatternBased))
-                foreach (var c in GeneratePatternBased(baseUid)) results.Add(c);
+            if (strategies.HasFlag(FuzzingStrategy.BitFlip) && candidates.Count < maxCandidates)
+                Consume(GenerateBitFlips(uid));
+            if (strategies.HasFlag(FuzzingStrategy.NibbleByteMutation) && candidates.Count < maxCandidates)
+                Consume(GenerateNibbleMutations(uid));
+            if (strategies.HasFlag(FuzzingStrategy.IncrementalDecremental) && candidates.Count < maxCandidates)
+                Consume(GenerateIncrementalDecremental(uid));
+            if (strategies.HasFlag(FuzzingStrategy.PatternBased) && candidates.Count < maxCandidates)
+                Consume(GeneratePatternBased(uid));
+            if (strategies.HasFlag(FuzzingStrategy.ChecksumBrute) && candidates.Count < maxCandidates)
+                Consume(GenerateSuffixByteSweep(uid));
+            if (strategies.HasFlag(FuzzingStrategy.ManufacturerPrefix) && candidates.Count < maxCandidates)
+                Consume(GeneratePrefixPreserving(uid));
 
-            if (strategies.HasFlag(FuzzingStrategy.ChecksumBrute))
-                foreach (var c in GenerateChecksumBrute(baseUid)) results.Add(c);
-
-            if (strategies.HasFlag(FuzzingStrategy.ManufacturerPrefix))
-                foreach (var c in GenerateManufacturerPrefix(baseUid)) results.Add(c);
-
-            return results.Take(maxCandidates);
+            return candidates;
         }
+
+        private static UidCandidate Candidate(byte[] uid, string source) =>
+            new() { Uid = uid, Protocol = "RAW/UNVALIDATED", Source = source };
 
         private static IEnumerable<UidCandidate> GenerateBitFlips(byte[] uid)
         {
             for (int i = 0; i < uid.Length; i++)
+            for (int bit = 0; bit < 8; bit++)
             {
-                for (int bit = 0; bit < 8; bit++)
-                {
-                    var mutated = (byte[])uid.Clone();
-                    mutated[i] ^= (byte)(1 << bit);
-                    yield return new UidCandidate { Uid = mutated, Protocol = "ISO14443-A", Source = "BitFlip" };
-                }
+                var mutated = (byte[])uid.Clone();
+                mutated[i] ^= (byte)(1 << bit);
+                yield return Candidate(mutated, "BitFlip");
             }
         }
 
@@ -61,13 +100,21 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
             {
                 for (int nibble = 0; nibble < 16; nibble++)
                 {
-                    var high = (byte[])uid.Clone();
-                    high[i] = (byte)((high[i] & 0x0F) | (nibble << 4));
-                    yield return new UidCandidate { Uid = high, Protocol = "ISO14443-A", Source = "Nibble" };
+                    byte highValue = (byte)((uid[i] & 0x0F) | (nibble << 4));
+                    if (highValue != uid[i])
+                    {
+                        var high = (byte[])uid.Clone();
+                        high[i] = highValue;
+                        yield return Candidate(high, "Nibble");
+                    }
 
-                    var low = (byte[])uid.Clone();
-                    low[i] = (byte)((low[i] & 0xF0) | nibble);
-                    yield return new UidCandidate { Uid = low, Protocol = "ISO14443-A", Source = "Nibble" };
+                    byte lowValue = (byte)((uid[i] & 0xF0) | nibble);
+                    if (lowValue != uid[i])
+                    {
+                        var low = (byte[])uid.Clone();
+                        low[i] = lowValue;
+                        yield return Candidate(low, "Nibble");
+                    }
                 }
             }
         }
@@ -79,7 +126,7 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
                 if (offset == 0) continue;
                 var candidate = (byte[])uid.Clone();
                 if (TryAddOffset(candidate, offset))
-                    yield return new UidCandidate { Uid = candidate, Protocol = "ISO14443-A", Source = "Sequential" };
+                    yield return Candidate(candidate, "Sequential");
             }
         }
 
@@ -97,64 +144,70 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
 
         private static IEnumerable<UidCandidate> GeneratePatternBased(byte[] uid)
         {
-            var mirrored = uid.Reverse().ToArray();
-            yield return new UidCandidate { Uid = mirrored, Protocol = "ISO14443-A", Source = "Pattern" };
-
-            var repeated = Enumerable.Repeat(uid[0], uid.Length).ToArray();
-            yield return new UidCandidate { Uid = repeated, Protocol = "ISO14443-A", Source = "Pattern" };
+            yield return Candidate(uid.Reverse().ToArray(), "Pattern");
+            yield return Candidate(Enumerable.Repeat(uid[0], uid.Length).ToArray(), "Pattern");
 
             if (uid.Length <= 4)
             {
-                for (int start = 0; start <= 255 - uid.Length; start++)
+                // start + length - 1 must be <= 255; therefore start <= 256 - length.
+                for (int start = 0; start <= 256 - uid.Length; start++)
                 {
-                    var seq = Enumerable.Range(start, uid.Length).Select(b => (byte)b).ToArray();
-                    yield return new UidCandidate { Uid = seq, Protocol = "ISO14443-A", Source = "Pattern" };
+                    var sequence = Enumerable.Range(start, uid.Length).Select(value => (byte)value).ToArray();
+                    yield return Candidate(sequence, "Pattern");
                 }
             }
         }
 
-        private static IEnumerable<UidCandidate> GenerateChecksumBrute(byte[] uid)
+        // Legacy enum name retained for source compatibility. This is a raw last-byte
+        // sweep, not a checksum calculation or validation operation.
+        private static IEnumerable<UidCandidate> GenerateSuffixByteSweep(byte[] uid)
         {
             if (uid.Length == 0) yield break;
             var prefix = uid.AsSpan(0, uid.Length - 1).ToArray();
-            for (int cs = 0; cs < 256; cs++)
+            for (int value = 0; value < 256; value++)
             {
                 var mutated = new byte[uid.Length];
                 Buffer.BlockCopy(prefix, 0, mutated, 0, prefix.Length);
-                mutated[^1] = (byte)cs;
-                yield return new UidCandidate { Uid = mutated, Protocol = "ISO14443-A", Source = "Checksum" };
+                mutated[^1] = (byte)value;
+                yield return Candidate(mutated, "SuffixByteSweep");
             }
         }
 
-        private static IEnumerable<UidCandidate> GenerateManufacturerPrefix(byte[] uid)
+        // Legacy enum name retained. Preserving byte zero does not identify a manufacturer.
+        // Longer suffixes are generated deterministically from the input and sample index.
+        private static IEnumerable<UidCandidate> GeneratePrefixPreserving(byte[] uid)
         {
             if (uid.Length < 2) yield break;
-            byte prefix = uid[0];
-            int restLen = uid.Length - 1;
-            var randomBytes = new byte[restLen];
+            int restLength = uid.Length - 1;
+            byte[] material = new byte[uid.Length + 8];
+            Buffer.BlockCopy(uid, 0, material, 0, uid.Length);
 
-            if (restLen <= 2)
+            for (int sample = 0; sample < (restLength <= 2 ? 1 << (8 * restLength) : 100); sample++)
             {
-                int maxVal = 1 << (8 * restLen);
-                for (int i = 0; i < maxVal; i++)
+                var full = new byte[uid.Length];
+                full[0] = uid[0];
+
+                if (restLength <= 2)
                 {
-                    var full = new byte[uid.Length];
-                    full[0] = prefix;
-                    for (int j = 0; j < restLen; j++)
-                        full[1 + j] = (byte)((i >> (8 * j)) & 0xFF);
-                    yield return new UidCandidate { Uid = full, Protocol = "ISO14443-A", Source = "ManufacturerPrefix" };
+                    for (int j = 0; j < restLength; j++)
+                        full[1 + j] = (byte)((sample >> (8 * j)) & 0xFF);
                 }
-            }
-            else
-            {
-                for (int i = 0; i < 100; i++)
+                else
                 {
-                    RandomNumberGenerator.Fill(randomBytes);
-                    var full = new byte[uid.Length];
-                    full[0] = prefix;
-                    Buffer.BlockCopy(randomBytes, 0, full, 1, restLen);
-                    yield return new UidCandidate { Uid = full, Protocol = "ISO14443-A", Source = "ManufacturerPrefix" };
+                    int written = 0;
+                    int block = 0;
+                    while (written < restLength)
+                    {
+                        BinaryPrimitives.WriteInt32LittleEndian(material.AsSpan(uid.Length, 4), sample);
+                        BinaryPrimitives.WriteInt32LittleEndian(material.AsSpan(uid.Length + 4, 4), block++);
+                        byte[] digest = SHA256.HashData(material);
+                        int count = Math.Min(digest.Length, restLength - written);
+                        Buffer.BlockCopy(digest, 0, full, 1 + written, count);
+                        written += count;
+                    }
                 }
+
+                yield return Candidate(full, "PrefixPreserving");
             }
         }
     }

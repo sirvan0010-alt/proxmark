@@ -10,12 +10,13 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
 
         public void LogGeneration(UidCandidate candidate, FuzzingStrategy strategy)
         {
+            ArgumentNullException.ThrowIfNull(candidate);
             lock (_lock)
             {
                 _entries.Add(new EvidenceEntry
                 {
                     Timestamp = DateTime.UtcNow,
-                    Candidate = candidate,
+                    Candidate = Snapshot(candidate),
                     Strategy = strategy,
                     EventType = "Generation"
                 });
@@ -24,47 +25,56 @@ namespace PM5Control.Core.WirelessSecurityLab.Rfid
 
         public void LogAnalysis(PatternReport report)
         {
+            ArgumentNullException.ThrowIfNull(report);
             lock (_lock)
             {
-                string prefixHex = report.CommonPrefix is null
-                    ? "(none)"
-                    : Convert.ToHexString(report.CommonPrefix);
-
+                byte[]? prefix = report.CommonPrefix;
                 _entries.Add(new EvidenceEntry
                 {
                     Timestamp = DateTime.UtcNow,
                     EventType = "Analysis",
-                    Details =
-                        $"prefix={prefixHex}, checksum={report.DetectedChecksum}, " +
-                        $"sequential={report.SequentialCorrelationDetected}, " +
-                        $"prefixConfidence={report.PrefixConfidence:F2}"
+                    Details = "prefix=" + (prefix is null ? "(none)" : Convert.ToHexString(prefix)) +
+                              ", checksum=" + report.DetectedChecksum +
+                              ", sequential=" + report.SequentialCorrelationDetected +
+                              ", prefixConfidence=" + report.PrefixConfidence.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
                 });
             }
         }
 
         public void LogExplicitEmulation(byte[] uid, string mode)
         {
+            ArgumentNullException.ThrowIfNull(uid);
+            ArgumentNullException.ThrowIfNull(mode);
             lock (_lock)
             {
                 _entries.Add(new EvidenceEntry
                 {
                     Timestamp = DateTime.UtcNow,
-                    Candidate = new UidCandidate { Uid = uid },
+                    Candidate = new UidCandidate { Uid = uid, Protocol = "Unknown", Source = "LegacyLog" },
                     EventType = "ExplicitEmulation",
-                    Details = $"Mode: {mode}"
+                    Details = "Mode: " + mode
                 });
             }
         }
 
+        /// <summary>Returns a point-in-time snapshot, not a live read-only view.</summary>
         public IReadOnlyList<EvidenceEntry> GetEvidence()
         {
-            lock (_lock) return _entries.AsReadOnly();
+            lock (_lock) return Array.AsReadOnly(_entries.ToArray());
         }
 
         public void Clear()
         {
             lock (_lock) _entries.Clear();
         }
+
+        private static UidCandidate Snapshot(UidCandidate candidate) => new()
+        {
+            Uid = candidate.Uid,
+            Protocol = candidate.Protocol,
+            Source = candidate.Source,
+            Score = candidate.Score
+        };
     }
 
     public sealed record EvidenceEntry

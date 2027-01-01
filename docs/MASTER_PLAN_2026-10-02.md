@@ -361,17 +361,36 @@ They use the existing transport/correlation path and reject non-success response
 Next: add simulator/transport fixtures and conditional Inspector orchestration based on `compiled_with_bwm` / `compiled_with_cep`.
 
 
-## P8 — RFID/NFC analysis and controlled validation (requirements added)
+## P8 — RFID/NFC workstream (historical Control Center record)
 
-The durable specification is [docs/RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md](RFID_CREDENTIAL_ANALYSIS_AND_VALIDATION.md), tracked by issue [#16](https://github.com/sirvan0010-alt/proxmark/issues/16).
+This section records the earlier RFID/NFC requirements created for the Windows-only Proxmark5 Control Center. That application is unfinished and dormant; it is not the active product roadmap.
 
-Scope:
-1. Unknown Card Inspector for evidence-backed LF/HF identification.
-2. Reader Field / Protocol Observer with strict separation of field detection, observed protocol, inferred technology and unknown authorization policy.
-3. Technology-specific security assessment that distinguishes identifier exposure, cryptographic weakness, key recovery and actual access authorization.
-4. Offline simulator and recorded-trace fixtures.
-5. Controlled lab validation only with operator-supplied finite test credentials on owned/authorized readers, explicit start, visible bounds, rate limiting, cancellation and stop.
+**Current active application:** [sirvan0010-alt/ProxmarkStudio](https://github.com/sirvan0010-alt/ProxmarkStudio), the new multiplatform project. RFID research, protocol support, generators, parsers, emulation workflows, tests and user-facing integration must be planned and implemented against ProxmarkStudio's current architecture and Master Project Plan.
 
-The specification explicitly rejects unattended brute-force, UID-sweep or credential-guessing loops against live access-control readers. This is a requirements item only; do not mark it implemented until protocol inventory, code, tests, reports and PM5-specific evidence satisfy the acceptance criteria.
+**Upstream firmware/client source:** [RfidResearchGroup/proxmark3](https://github.com/RfidResearchGroup/proxmark3). The older [iceman1001/proxmark3](https://github.com/iceman1001/proxmark3) repository is archived/deprecated; use it for historical comparison only and prefer the maintained RRG repository for current source and protocol behaviour.
 
-Implementation order: protocol inventory → evidence-labelled data model → offline fixtures → read-only card inspector → passive reader observer → report/export → separately reviewed lab validation → hardware verification.
+The historical P8/P8.1 restrictions and dispositions below are superseded for new ProxmarkStudio work. They must not be copied into new-agent instructions as binding scope restrictions. Retain the historical technical findings as review material, verify every assumption against current upstream source, and make current implementation decisions in the ProxmarkStudio repository.
+
+### Historical C# proposal audit
+
+The original user-supplied C# proposal review is retained in [docs/RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md](RFID_TECHNICAL_PROPOSAL_AUDIT_2027-01-01.md). It is a static technical review, not a current product specification or a blanket implementation prohibition.
+
+The seven source areas remain relevant as candidate functionality:
+- PatternReport and histogram model;
+- UidPatternAnalyzer;
+- CandidateScorer;
+- HidProxGenerator;
+- ClassicDumpBuilder;
+- EmulationMemoryPlan;
+- EvidenceLog.
+
+For each area, the active ProxmarkStudio team should establish source provenance, intended behaviour, architecture fit, upstream compatibility, correctness, tests and hardware validation requirements. No component should be considered implemented merely because it appears in the historical proposal.
+
+### Current project of record
+
+- Product repository: https://github.com/sirvan0010-alt/ProxmarkStudio
+- Active roadmap: https://github.com/sirvan0010-alt/ProxmarkStudio/blob/feature/wireless-workbench/docs/MASTER_PROJECT_PLAN.md
+- Upstream firmware/client: https://github.com/RfidResearchGroup/proxmark3
+- Historical Iceman fork: https://github.com/iceman1001/proxmark3
+
+All future RFID implementation status, acceptance criteria and AI handoff instructions belong in ProxmarkStudio's Master Project Plan, not in this dormant Control Center plan.

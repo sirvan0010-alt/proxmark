@@ -16,6 +16,21 @@ public sealed class SimulatorBehaviorTests
     }
 
     [Fact]
+    public void Command_matching_is_case_insensitive_and_trims_outer_whitespace()
+    {
+        var device = new PM5SimulatedDevice();
+        Assert.Equal(device.Execute("GET_DEVICE_INFO"), device.Execute("  get_device_info  "));
+    }
+
+    [Fact]
+    public void Empty_or_null_commands_are_rejected()
+    {
+        var device = new PM5SimulatedDevice();
+        Assert.Throws<ArgumentException>(() => device.Execute("   "));
+        Assert.Throws<ArgumentNullException>(() => device.Execute(null!));
+    }
+
+    [Fact]
     public void Unknown_hardware_specific_information_stays_unknown()
     {
         var device = new PM5SimulatedDevice();
